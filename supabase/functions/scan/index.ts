@@ -77,9 +77,19 @@ class SupabaseStore implements ScanStore {
     };
   }
 
-  async knownExternalIds(searchId: string): Promise<Set<string>> {
-    const rows = check(await this.db.from("listings").select("external_id").eq("search_id", searchId)) as Row[];
+  async knownExternalIds(externalIds: string[]): Promise<Set<string>> {
+    if (!externalIds.length) return new Set();
+    const rows = check(
+      await this.db.from("listings").select("external_id").eq("platform", "ebay").in("external_id", externalIds),
+    ) as Row[];
     return new Set(rows.map((r) => r.external_id));
+  }
+
+  async touchListings(externalIds: string[], now: Date): Promise<void> {
+    check(
+      await this.db.from("listings").update({ seen_at: now.toISOString() }).eq("platform", "ebay")
+        .in("external_id", externalIds),
+    );
   }
 
   async insertObservations(searchId: string, listings: NormalizedListing[]): Promise<void> {
@@ -94,7 +104,8 @@ class SupabaseStore implements ScanStore {
   async observedPrices(searchId: string, now: Date): Promise<number[]> {
     const since = new Date(now.getTime() - 14 * 864e5).toISOString();
     const rows = check(
-      await this.db.from("price_observations").select("price").eq("search_id", searchId).gte("observed_at", since),
+      await this.db.from("price_observations").select("price").eq("search_id", searchId).gte("observed_at", since)
+        .order("observed_at", { ascending: false }).limit(1000),
     ) as Row[];
     return rows.map((r) => Number(r.price));
   }

@@ -1,11 +1,12 @@
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ScoreTag } from "@/components/ScoreTag";
 import { Button, Notice, Screen, styles } from "@/components/ui";
 import { data } from "@/lib/data";
 import { formatEuro, formatPct, htmlToText } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import { type AppSettings, type Deal, PLATFORM_LABEL } from "@/lib/types";
 import { color, font } from "@/theme";
 
@@ -20,19 +21,25 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 
 export default function DealDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { ready, signedIn } = useSession();
   const [deal, setDeal] = useState<Deal | null | undefined>(undefined);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!signedIn) return;
     Promise.all([data.getDeal(id), data.getSettings()])
       .then(([d, st]) => {
         setDeal(d);
         setSettings(st);
       })
       .catch((e) => setError(String(e)));
-  }, [id]);
+  }, [id, signedIn]);
+
+  // Telegram opens links in its own browser, where Toni may not be logged in yet.
+  if (ready && !signedIn) return <Redirect href={{ pathname: "/login", params: { next: `/deal/${id}` } }} />;
+  if (!ready) return null;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 

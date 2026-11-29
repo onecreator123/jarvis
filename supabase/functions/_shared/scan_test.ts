@@ -19,10 +19,11 @@ class MemStore implements ScanStore {
   loadSettings() {
     return Promise.resolve(settings);
   }
-  knownExternalIds(searchId: string) {
-    return Promise.resolve(
-      new Set([...this.listings.values()].filter((l) => l.searchId === searchId).map((l) => l.listing.externalId)),
-    );
+  knownExternalIds(externalIds: string[]) {
+    return Promise.resolve(new Set(externalIds.filter((id) => this.listings.has(id))));
+  }
+  touchListings() {
+    return Promise.resolve();
   }
   insertObservations(searchId: string, ls: NormalizedListing[]) {
     for (const l of ls) this.obs.push({ searchId, externalId: l.externalId, price: l.price });
@@ -159,4 +160,62 @@ Deno.test("failing detail fetch still stores the deal", async () => {
   await runScan(store, s, now);
   const r = await runScan(store, s, now);
   assertEquals(r.deals, 1);
+});
+
+Deno.test("item found by two searches is observed and evaluated once", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: null }, { id: "s2", query: "ralph", maxPrice: null }];
+  let call = 0;
+  const { s, sent } = sources({
+    search: () => Promise.resolve(call++ < 2 ? market : [...market, hot]),
+  });
+  await runScan(store, s, now);
+  const r2 = await runScan(store, s, now);
+  const r3 = await runScan(store, s, now);
+  assertEquals(store.obs.length, 13);
+  assertEquals(r2.deals + r3.deals, 1);
+  assertEquals(sent, ["DLhot"]);
+});
+
+Deno.test("max price filters deals but not the market comps", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 20 }];
+  const asked: (number | null)[] = [];
+  let call = 0;
+  const { s } = sources({
+    search: (_q, max) => {
+      asked.push(max);
+      return Promise.resolve(
+        call++ === 0 ? market : [...market, hot, listing({ externalId: "cheap", price: 15, shipping: 0 })],
+      );
+    },
+  });
+  await runScan(store, s, now);
+  const r = await runScan(store, s, now);
+  assertEquals(asked, [null, null]);
+  assertEquals(r.deals, 1);
+  assertEquals([...store.deals.keys()], ["DLcheap"]);
+});
+
+Deno.test("details only for new deals and at most 15 per run", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: null }];
+  const many = Array.from({ length: 20 }, (_, i) => listing({ externalId: `h${i}`, price: 20, shipping: 0 }));
+  const bigMarket = Array.from(
+    { length: 45 },
+    (_, i) => listing({ externalId: `b${i}`, price: 56, listedAt: "2026-11-28T12:00:00Z" }),
+  );
+  let call = 0;
+  let details = 0;
+  const { s } = sources({
+    search: () => Promise.resolve(call++ === 0 ? bigMarket : [...bigMarket, ...many]),
+    detail: () => {
+      details++;
+      return Promise.resolve({ description: "x", imageUrls: [] });
+    },
+  });
+  await runScan(store, s, now);
+  const r = await runScan(store, s, now);
+  assertEquals(r.deals, 20);
+  assertEquals(details, 15);
 });

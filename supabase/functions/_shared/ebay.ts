@@ -1,6 +1,8 @@
 import type { NormalizedListing } from "./types.ts";
 
 const API = "https://api.ebay.com";
+/** A hanging connection must not eat the Edge Function's whole run time. */
+const TIMEOUT_MS = 10_000;
 const SIZE_PATTERN = /\b(XXS|XS|S|M|L|XL|XXL|XXXL)\b/;
 
 // deno-lint-ignore no-explicit-any
@@ -51,6 +53,7 @@ export async function getAppToken(
   const data = await ok(
     await fetchFn(`${API}/identity/v1/oauth2/token`, {
       method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         Authorization: "Basic " + btoa(`${clientId}:${clientSecret}`),
         "Content-Type": "application/x-www-form-urlencoded",
@@ -75,7 +78,9 @@ export async function searchItems(
   u.searchParams.set("sort", "newlyListed");
   u.searchParams.set("limit", "200");
   u.searchParams.set("filter", filter);
-  const data = await ok(await fetchFn(u.toString(), { headers: headers(token) }));
+  const data = await ok(
+    await fetchFn(u.toString(), { headers: headers(token), signal: AbortSignal.timeout(TIMEOUT_MS) }),
+  );
   return ((data.itemSummaries ?? []) as Raw[]).map(mapItemSummary).filter((l): l is NormalizedListing => l !== null);
 }
 
@@ -85,7 +90,10 @@ export async function getItemDescription(
   fetchFn: typeof fetch = fetch,
 ): Promise<{ description: string | null; imageUrls: string[] }> {
   const data = await ok(
-    await fetchFn(`${API}/buy/browse/v1/item/${encodeURIComponent(itemId)}`, { headers: headers(token) }),
+    await fetchFn(`${API}/buy/browse/v1/item/${encodeURIComponent(itemId)}`, {
+      headers: headers(token),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
   );
   const imageUrls = [data.image?.imageUrl, ...(data.additionalImages ?? []).map((i: Raw) => i?.imageUrl)]
     .filter((u): u is string => typeof u === "string");

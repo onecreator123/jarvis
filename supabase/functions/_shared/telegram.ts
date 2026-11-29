@@ -32,6 +32,7 @@ export async function sendDealMessage(
     : ["sendMessage", { chat_id: chatId, text, parse_mode: "HTML" }];
   const res = await fetchFn(`https://api.telegram.org/bot${botToken}/${method}`, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });

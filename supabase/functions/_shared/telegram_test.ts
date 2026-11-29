@@ -57,9 +57,9 @@ Deno.test("formatDealMessage escapes html in title", () => {
 });
 
 function fakeFetch(body: unknown) {
-  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  const calls: { url: string; body: Record<string, unknown>; signal?: AbortSignal | null }[] = [];
   const fn = (input: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    calls.push({ url: String(input), body: JSON.parse(String(init?.body)), signal: init?.signal });
     return Promise.resolve(new Response(JSON.stringify(body)));
   };
   return { fn: fn as typeof fetch, calls };
@@ -82,4 +82,10 @@ Deno.test("sendDealMessage without image sends text", async () => {
 Deno.test("sendDealMessage throws when telegram says not ok", async () => {
   const f = fakeFetch({ ok: false, description: "Too Many Requests" });
   await assertRejects(() => sendDealMessage("T", "42", deal(), "hi", f.fn), Error, "telegram");
+});
+
+Deno.test("telegram request has a timeout signal", async () => {
+  const f = fakeFetch({ ok: true });
+  await sendDealMessage("T", "42", deal(), "hi", f.fn);
+  assertEquals(f.calls[0].signal instanceof AbortSignal, true);
 });

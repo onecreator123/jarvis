@@ -1,7 +1,8 @@
 {
   "imports": {
     "@std/assert": "jsr:@std/assert@1",
-    "@supabase/supabase-js": "npm:@supabase/supabase-js@2"
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "@std/jsonc": "jsr:@std/jsonc@1"
   },
   "tasks": {
     "test": "deno test --allow-read _shared/ ebay-account-deletion/"

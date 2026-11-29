@@ -1,18 +1,21 @@
-import { Redirect } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Button, Field, Notice, Screen, styles } from "@/components/ui";
 import { data } from "@/lib/data";
+import { safeNext } from "@/lib/navigation";
 import { useSession } from "@/lib/session";
 
 export default function Login() {
   const { signedIn, setSignedIn } = useSession();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (signedIn) return <Redirect href="/" />;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (signedIn) return <Redirect href={safeNext(next) as any} />;
 
   const submit = async () => {
     setBusy(true);

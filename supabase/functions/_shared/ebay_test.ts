@@ -98,3 +98,13 @@ Deno.test("getItemDescription returns description and all images", async () => {
   });
   assertEquals(f.calls[0].url, "https://api.ebay.com/buy/browse/v1/item/v1%7C116000000001%7C0");
 });
+
+Deno.test("every eBay request has a timeout signal", async () => {
+  const f = fakeFetch(fixture);
+  await searchItems("tok", "x", null, f.fn);
+  const t = fakeFetch({ access_token: "a" });
+  await getAppToken("id", "s", t.fn);
+  const d = fakeFetch({});
+  await getItemDescription("tok", "1", d.fn);
+  for (const c of [f.calls[0], t.calls[0], d.calls[0]]) assertEquals(c.init?.signal instanceof AbortSignal, true);
+});
