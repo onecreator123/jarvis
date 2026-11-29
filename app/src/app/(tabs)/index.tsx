@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { DealCard } from "@/components/DealCard";
-import { Chip, Notice, Screen, styles } from "@/components/ui";
+import { Button, Chip, Notice, Screen, styles } from "@/components/ui";
 import { data } from "@/lib/data";
 import { type Deal, type Platform, PLATFORM_LABEL } from "@/lib/types";
 
@@ -37,6 +37,7 @@ export default function Deals() {
 
   return (
     <Screen title="Deals" refreshing={refreshing} onRefresh={refresh}>
+      <Button label="Vinted-Deal prüfen" kind="secondary" onPress={() => router.push("/check")} />
       {data.demo && <Notice>Demo: Das sind Beispieldaten. Echte Deals erscheinen, sobald Jarvis online ist.</Notice>}
       <View style={{ gap: 8 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

@@ -20,6 +20,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="login" />
           <Stack.Screen name="deal/[id]" />
+          <Stack.Screen name="check" />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

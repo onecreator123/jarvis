@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { Platform as RNPlatform } from "react-native";
 import { purchaseFromDeal } from "./purchase";
-import type { AppSettings, DataSource, Deal, Platform, Purchase } from "./types";
+import type { AppSettings, CheckInput, CheckResult, DataSource, Deal, Platform, Purchase } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -29,6 +29,17 @@ const toPurchase = (r: Row): Purchase => ({
   targetPrice: r.target_price === null ? null : Number(r.target_price), imageUrl: r.image_url, url: r.url,
   soldPrice: r.sold_price === null ? null : Number(r.sold_price), soldAt: r.sold_at, createdAt: r.created_at,
 });
+
+/** Reads the German error text the check-deal function sends back. */
+async function functionError(error: Row): Promise<Error> {
+  try {
+    const body = await error?.context?.json?.();
+    if (body?.error) return new Error(body.error);
+  } catch {
+    // fall through
+  }
+  return new Error("Jarvis ist gerade nicht erreichbar. Bitte nochmal versuchen.");
+}
 
 export function createSupabaseData(url: string, anonKey: string): DataSource {
   const db = createClient(url, anonKey, {
@@ -109,6 +120,16 @@ export function createSupabaseData(url: string, anonKey: string): DataSource {
     },
     async setThreshold(key, value) {
       check(await db.from("settings").upsert({ key, value }));
+    },
+    async checkDeal(input: CheckInput): Promise<CheckResult> {
+      const { data, error } = await db.functions.invoke("check-deal", { body: { ...input, save: false } });
+      if (error) throw await functionError(error);
+      return data.result;
+    },
+    async saveCheckedDeal(input: CheckInput): Promise<string> {
+      const { data, error } = await db.functions.invoke("check-deal", { body: { ...input, save: true } });
+      if (error) throw await functionError(error);
+      return data.dealId;
     },
   };
 }

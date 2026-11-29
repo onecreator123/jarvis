@@ -468,7 +468,9 @@
   // scan is called by pg_cron with its own SCAN_SECRET; eBay calls the deletion endpoint without a JWT.
   "functions": {
     "scan": { "verify_jwt": false },
-    "ebay-account-deletion": { "verify_jwt": false }
+    "ebay-account-deletion": { "verify_jwt": false },
+    // Checks the user token itself (getUser), so CORS preflight requests get through.
+    "check-deal": { "verify_jwt": false }
   },
 
   "analytics": {

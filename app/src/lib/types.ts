@@ -78,6 +78,27 @@ export interface DealFilter {
   platform: Platform | null;
 }
 
+/** What Toni types in on "Vinted-Deal prüfen"; numbers stay text so "25,50" works. */
+export interface CheckInput {
+  url: string;
+  title: string;
+  price: string;
+  shipping: string;
+  size: string;
+  searchId: string;
+}
+
+export interface CheckResult {
+  marketValue: number | null;
+  compsCount: number;
+  marginEur: number | null;
+  marginPct: number | null;
+  score: number | null;
+  warnings: string[];
+  /** Meets the same thresholds as automatically found deals. */
+  worthIt: boolean;
+}
+
 /** Everything the screens need. Implemented by Supabase, or by demo data when no backend is configured. */
 export interface DataSource {
   readonly demo: boolean;
@@ -96,4 +117,8 @@ export interface DataSource {
   deleteSearch(id: string): Promise<void>;
   getSettings(): Promise<AppSettings>;
   setThreshold(key: ThresholdKey, value: number): Promise<void>;
+  /** Rates a Vinted listing against the comps of one search. */
+  checkDeal(input: CheckInput): Promise<CheckResult>;
+  /** Saves a checked listing as a deal and returns the deal id. */
+  saveCheckedDeal(input: CheckInput): Promise<string>;
 }

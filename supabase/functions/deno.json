@@ -5,6 +5,6 @@
     "@std/jsonc": "jsr:@std/jsonc@1"
   },
   "tasks": {
-    "test": "deno test --allow-read _shared/ ebay-account-deletion/"
+    "test": "deno test --allow-read _shared/ ebay-account-deletion/ check-deal/"
   }
 }

@@ -1,5 +1,5 @@
 import { purchaseFromDeal } from "./purchase";
-import type { AppSettings, DataSource, Deal, Purchase, Search } from "./types";
+import type { AppSettings, CheckInput, CheckResult, DataSource, Deal, Purchase, Search } from "./types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString();
 const img = (seed: string) => `https://picsum.photos/seed/${seed}/600/600`;
@@ -46,6 +46,25 @@ export function createDemoData(): DataSource {
     notifyScore: 75,
   };
   const id = () => Math.random().toString(36).slice(2);
+  const num = (t: string) => Number(t.replace(",", "."));
+
+  /** Demo: every search pretends its items usually sell for 56 €. */
+  function demoCheck(input: CheckInput): CheckResult {
+    const price = num(input.price);
+    if (!/vinted\./i.test(input.url) || !input.title.trim() || !(price > 0) || !input.searchId) {
+      throw new Error("Bitte Link, Titel, Preis und Vergleichssuche ausfüllen.");
+    }
+    const f = settings.fees.vinted;
+    const ship = input.shipping.trim() ? num(input.shipping) : settings.defaultShippingBuy;
+    const cost = price + f.buyerFee + price * f.buyerFeePct + ship;
+    const marginEur = Math.round((56 - f.shippingSell - cost) * 100) / 100;
+    const marginPct = Math.round((marginEur / cost) * 100) / 100;
+    const score = Math.max(0, Math.min(100, Math.round(20 + marginEur * 2)));
+    return {
+      marketValue: 56, compsCount: 12, marginEur, marginPct, score, warnings: [],
+      worthIt: marginEur >= settings.minMarginEur && score >= settings.minScore,
+    };
+  }
 
   return {
     demo: true,
@@ -83,6 +102,14 @@ export function createDemoData(): DataSource {
       if (key === "min_margin_eur") settings.minMarginEur = value;
       if (key === "min_score") settings.minScore = value;
       if (key === "notify_score") settings.notifyScore = value;
+    },
+    checkDeal: async (input) => demoCheck(input),
+    saveCheckedDeal: async (input) => {
+      const r = demoCheck(input);
+      const d = deal(id(), input.title, "vinted", num(input.price), 56, r.marginEur!, r.score!, 12, [], 0, input.size);
+      d.listing.url = input.url;
+      deals = [d, ...deals];
+      return d.id;
     },
   };
 }

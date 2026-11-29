@@ -7,6 +7,7 @@ const config = parse(await Deno.readTextFile(new URL("../../config.jsonc", impor
 Deno.test("scan and ebay endpoint are deployed without JWT verification", () => {
   assertEquals(config.functions?.scan?.verify_jwt, false);
   assertEquals(config.functions?.["ebay-account-deletion"]?.verify_jwt, false);
+  assertEquals(config.functions?.["check-deal"]?.verify_jwt, false);
 });
 
 Deno.test("public sign-up is off so only Toni's account exists", () => {
