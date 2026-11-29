@@ -166,11 +166,22 @@ class SupabaseStore implements ScanStore {
   }
 }
 
+/** The cron job's secret lives in Vault; an optional SCAN_SECRET function secret overrides it. */
+let scanSecret: string | null = Deno.env.get("SCAN_SECRET") ?? null;
+async function expectedSecret(db: SupabaseClient): Promise<string | null> {
+  if (scanSecret) return scanSecret;
+  const { data, error } = await db.rpc("jarvis_scan_secret");
+  if (error) throw new Error(`scan secret: ${error.message}`);
+  scanSecret = typeof data === "string" && data.length >= 32 ? data : null;
+  return scanSecret;
+}
+
 Deno.serve(async (req) => {
-  if (req.headers.get("Authorization") !== `Bearer ${env("SCAN_SECRET")}`) {
+  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  const secret = await expectedSecret(db);
+  if (!secret || req.headers.get("Authorization") !== `Bearer ${secret}`) {
     return new Response("unauthorized", { status: 401 });
   }
-  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
   const token = await getAppToken(env("EBAY_CLIENT_ID"), env("EBAY_CLIENT_SECRET"));
   const result = await runScan(new SupabaseStore(db), {
     search: (q, max) => searchItems(token, q, max),

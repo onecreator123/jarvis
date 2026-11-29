@@ -1,7 +1,8 @@
 -- Runs the scan every 10 minutes and cleans up old data daily.
--- Needs two Vault secrets, created once in the dashboard (SQL editor), never committed:
+-- Needs two Vault secrets, created once (SQL editor), never committed:
 --   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
---   select vault.create_secret('<same value as the SCAN_SECRET function secret>', 'scan_secret');
+--   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'scan_secret');
+-- The scan function reads scan_secret via public.jarvis_scan_secret(), so no SCAN_SECRET function secret is needed.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
