@@ -1,0 +1,47 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=polo+ralph+lauren+hoodie&limit=3",
+  "total": 3,
+  "limit": 3,
+  "offset": 0,
+  "itemSummaries": [
+    {
+      "itemId": "v1|116000000001|0",
+      "title": "Polo Ralph Lauren Hoodie Navy Gr. L",
+      "price": { "value": "25.00", "currency": "EUR" },
+      "image": { "imageUrl": "https://i.ebayimg.com/images/g/aaa/s-l1600.jpg" },
+      "additionalImages": [{ "imageUrl": "https://i.ebayimg.com/images/g/bbb/s-l1600.jpg" }],
+      "condition": "Gebraucht",
+      "conditionId": "3000",
+      "itemWebUrl": "https://www.ebay.de/itm/116000000001",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "5.49", "currency": "EUR" } }],
+      "seller": { "feedbackPercentage": "100.0", "feedbackScore": 42 },
+      "buyingOptions": ["FIXED_PRICE"],
+      "itemCreationDate": "2026-11-29T12:00:00.000Z"
+    },
+    {
+      "itemId": "v1|116000000002|0",
+      "title": "Ralph Lauren Kapuzenpullover grau XL",
+      "price": { "value": "30.00", "currency": "EUR" },
+      "image": { "imageUrl": "https://i.ebayimg.com/images/g/ccc/s-l1600.jpg" },
+      "condition": "Gebraucht",
+      "conditionId": "3000",
+      "itemWebUrl": "https://www.ebay.de/itm/116000000002",
+      "seller": { "feedbackPercentage": "98.5", "feedbackScore": 3 },
+      "buyingOptions": ["FIXED_PRICE"],
+      "itemCreationDate": "2026-11-29T11:30:00.000Z"
+    },
+    {
+      "itemId": "v1|116000000003|0",
+      "title": "Polo Ralph Lauren Hoodie rot",
+      "price": { "value": "39.90", "currency": "EUR" },
+      "image": { "imageUrl": "https://i.ebayimg.com/images/g/ddd/s-l1600.jpg" },
+      "condition": "Neu mit Etikett",
+      "conditionId": "1000",
+      "itemWebUrl": "https://www.ebay.de/itm/116000000003",
+      "shippingOptions": [{ "shippingCostType": "FIXED", "shippingCost": { "value": "0.00", "currency": "EUR" } }],
+      "seller": { "feedbackPercentage": "99.9", "feedbackScore": 1200 },
+      "buyingOptions": ["FIXED_PRICE"],
+      "itemCreationDate": "2026-11-29T10:00:00.000Z"
+    }
+  ]
+}

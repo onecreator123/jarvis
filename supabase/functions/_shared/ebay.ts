@@ -1,0 +1,89 @@
+import type { NormalizedListing } from "./types.ts";
+
+const API = "https://api.ebay.com";
+const SIZE_PATTERN = /\b(XXS|XS|S|M|L|XL|XXL|XXXL)\b/;
+
+// deno-lint-ignore no-explicit-any
+type Raw = any;
+
+function num(v: unknown): number | null {
+  const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+export function mapItemSummary(raw: Raw): NormalizedListing | null {
+  if (!raw || typeof raw.itemId !== "string" || typeof raw.title !== "string") return null;
+  const price = num(raw.price?.value);
+  if (price === null || price <= 0 || raw.price?.currency !== "EUR") return null;
+  const imageUrls = [raw.image?.imageUrl, ...(raw.additionalImages ?? []).map((i: Raw) => i?.imageUrl)]
+    .filter((u): u is string => typeof u === "string");
+  return {
+    platform: "ebay",
+    externalId: raw.itemId,
+    title: raw.title,
+    brand: null,
+    size: raw.title.match(SIZE_PATTERN)?.[1] ?? null,
+    condition: raw.condition ?? null,
+    price,
+    shipping: num(raw.shippingOptions?.[0]?.shippingCost?.value),
+    currency: "EUR",
+    url: raw.itemWebUrl,
+    imageUrls,
+    listedAt: raw.itemCreationDate ?? null,
+    sellerFeedbackCount: num(raw.seller?.feedbackScore),
+  };
+}
+
+async function ok(res: Response): Promise<Raw> {
+  if (!res.ok) throw new Error(`ebay ${res.status}`);
+  return await res.json();
+}
+
+export async function getAppToken(clientId: string, clientSecret: string, fetchFn: typeof fetch = fetch): Promise<string> {
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    scope: "https://api.ebay.com/oauth/api_scope",
+  });
+  const data = await ok(
+    await fetchFn(`${API}/identity/v1/oauth2/token`, {
+      method: "POST",
+      headers: {
+        Authorization: "Basic " + btoa(`${clientId}:${clientSecret}`),
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    }),
+  );
+  return data.access_token;
+}
+
+const headers = (token: string) => ({ Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE" });
+
+export async function searchItems(
+  token: string,
+  query: string,
+  maxPrice: number | null,
+  fetchFn: typeof fetch = fetch,
+): Promise<NormalizedListing[]> {
+  const filter = "buyingOptions:{FIXED_PRICE}" + (maxPrice !== null ? `,price:[..${maxPrice}],priceCurrency:EUR` : "");
+  const u = new URL(`${API}/buy/browse/v1/item_summary/search`);
+  u.searchParams.set("q", query);
+  u.searchParams.set("sort", "newlyListed");
+  u.searchParams.set("limit", "200");
+  u.searchParams.set("filter", filter);
+  const data = await ok(await fetchFn(u.toString(), { headers: headers(token) }));
+  return ((data.itemSummaries ?? []) as Raw[]).map(mapItemSummary).filter((l): l is NormalizedListing => l !== null);
+}
+
+export async function getItemDescription(
+  token: string,
+  itemId: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ description: string | null; imageUrls: string[] }> {
+  const data = await ok(
+    await fetchFn(`${API}/buy/browse/v1/item/${encodeURIComponent(itemId)}`, { headers: headers(token) }),
+  );
+  const imageUrls = [data.image?.imageUrl, ...(data.additionalImages ?? []).map((i: Raw) => i?.imageUrl)]
+    .filter((u): u is string => typeof u === "string");
+  return { description: data.description ?? data.shortDescription ?? null, imageUrls };
+}
