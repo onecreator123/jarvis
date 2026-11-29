@@ -4,6 +4,6 @@
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2"
   },
   "tasks": {
-    "test": "deno test --allow-read _shared/"
+    "test": "deno test --allow-read _shared/ ebay-account-deletion/"
   }
 }
