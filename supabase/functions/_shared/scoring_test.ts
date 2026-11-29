@@ -18,21 +18,39 @@ Deno.test("warnings lower score and clamp at 0", () => {
 
 Deno.test("detectWarnings fake keyword and few comps", () => {
   assertEquals(
-    detectWarnings({ title: "Ralph Lauren Hoodie 1:1", price: 25, marketValue: 56, compsCount: 3, sellerFeedbackCount: 100 }),
+    detectWarnings({
+      title: "Ralph Lauren Hoodie 1:1",
+      price: 25,
+      marketValue: 56,
+      compsCount: 3,
+      sellerFeedbackCount: 100,
+    }),
     ["Mögliche Fälschung", "Marktwert unsicher"],
   );
 });
 
 Deno.test("detectWarnings suspicious price and new seller", () => {
   assertEquals(
-    detectWarnings({ title: "Stone Island Jacke", price: 10, marketValue: 120, compsCount: 10, sellerFeedbackCount: 0 }),
+    detectWarnings({
+      title: "Stone Island Jacke",
+      price: 10,
+      marketValue: 120,
+      compsCount: 10,
+      sellerFeedbackCount: 0,
+    }),
     ["Preis verdächtig niedrig", "Neuer Verkäufer"],
   );
 });
 
 Deno.test("detectWarnings clean listing has none", () => {
   assertEquals(
-    detectWarnings({ title: "Polo Ralph Lauren Hoodie", price: 25, marketValue: 56, compsCount: 12, sellerFeedbackCount: null }),
+    detectWarnings({
+      title: "Polo Ralph Lauren Hoodie",
+      price: 25,
+      marketValue: 56,
+      compsCount: 12,
+      sellerFeedbackCount: null,
+    }),
     [],
   );
 });

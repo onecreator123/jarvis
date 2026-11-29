@@ -2,13 +2,32 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { formatDealMessage, sendDealMessage } from "./telegram.ts";
 import type { DealResult } from "./types.ts";
 
-const deal = (over: Partial<DealResult> = {}, title = "Polo Ralph Lauren Hoodie L", images = ["https://img/1.jpg"]): DealResult => ({
+const deal = (
+  over: Partial<DealResult> = {},
+  title = "Polo Ralph Lauren Hoodie L",
+  images = ["https://img/1.jpg"],
+): DealResult => ({
   listing: {
-    platform: "ebay", externalId: "1", title, brand: null, size: "L", condition: "Gebraucht",
-    price: 25, shipping: 4.99, currency: "EUR", url: "https://ebay.de/itm/1", imageUrls: images,
-    listedAt: null, sellerFeedbackCount: 42,
+    platform: "ebay",
+    externalId: "1",
+    title,
+    brand: null,
+    size: "L",
+    condition: "Gebraucht",
+    price: 25,
+    shipping: 4.99,
+    currency: "EUR",
+    url: "https://ebay.de/itm/1",
+    imageUrls: images,
+    listedAt: null,
+    sellerFeedbackCount: 42,
   },
-  marketValue: 56, marginEur: 21.02, marginPct: 0.7, score: 67, compsCount: 4, confidence: 0.27,
+  marketValue: 56,
+  marginEur: 21.02,
+  marginPct: 0.7,
+  score: 67,
+  compsCount: 4,
+  confidence: 0.27,
   warnings: ["Marktwert unsicher"],
   ...over,
 });

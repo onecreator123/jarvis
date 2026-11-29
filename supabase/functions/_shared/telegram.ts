@@ -1,7 +1,8 @@
 import type { DealResult } from "./types.ts";
 
 const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const esc = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 export function formatDealMessage(d: DealResult, appUrl: string, dealId: string): string {
   const lines = [
@@ -11,7 +12,9 @@ export function formatDealMessage(d: DealResult, appUrl: string, dealId: string)
   ];
   if (d.warnings.length) lines.push(`⚠️ ${d.warnings.join(", ")}`);
   lines.push(
-    `<a href="${esc(d.listing.url)}">Zur Anzeige</a> · <a href="${esc(`${appUrl}/deal/${dealId}`)}">In Jarvis öffnen</a>`,
+    `<a href="${esc(d.listing.url)}">Zur Anzeige</a> · <a href="${
+      esc(`${appUrl}/deal/${dealId}`)
+    }">In Jarvis öffnen</a>`,
   );
   return lines.join("\n");
 }

@@ -39,7 +39,11 @@ async function ok(res: Response): Promise<Raw> {
   return await res.json();
 }
 
-export async function getAppToken(clientId: string, clientSecret: string, fetchFn: typeof fetch = fetch): Promise<string> {
+export async function getAppToken(
+  clientId: string,
+  clientSecret: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string> {
   const body = new URLSearchParams({
     grant_type: "client_credentials",
     scope: "https://api.ebay.com/oauth/api_scope",

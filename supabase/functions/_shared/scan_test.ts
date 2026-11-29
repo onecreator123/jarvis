@@ -1,0 +1,162 @@
+import { assertEquals } from "@std/assert";
+import { runScan, type ScanSources, type ScanStore, type SearchRow } from "./scan.ts";
+import type { DealResult, NormalizedListing } from "./types.ts";
+import { listing, settings } from "./evaluate_test.ts";
+
+const now = new Date("2026-11-29T12:10:00Z");
+
+class MemStore implements ScanStore {
+  searches: SearchRow[] = [];
+  obs: { searchId: string; externalId: string; price: number }[] = [];
+  listings = new Map<
+    string,
+    { id: string; searchId: string; listing: NormalizedListing; description?: string | null }
+  >();
+  deals = new Map<string, { listingId: string; deal: DealResult; notified: boolean }>();
+  activeSearches() {
+    return Promise.resolve(this.searches);
+  }
+  loadSettings() {
+    return Promise.resolve(settings);
+  }
+  knownExternalIds(searchId: string) {
+    return Promise.resolve(
+      new Set([...this.listings.values()].filter((l) => l.searchId === searchId).map((l) => l.listing.externalId)),
+    );
+  }
+  insertObservations(searchId: string, ls: NormalizedListing[]) {
+    for (const l of ls) this.obs.push({ searchId, externalId: l.externalId, price: l.price });
+    return Promise.resolve();
+  }
+  observedPrices(searchId: string) {
+    return Promise.resolve(this.obs.filter((o) => o.searchId === searchId).map((o) => o.price));
+  }
+  upsertListings(searchId: string, ls: NormalizedListing[]) {
+    const ids = new Map<string, string>();
+    for (const l of ls) {
+      const prev = this.listings.get(l.externalId);
+      const id = prev?.id ?? `L${l.externalId}`;
+      this.listings.set(l.externalId, { id, searchId, listing: l, description: prev?.description });
+      ids.set(l.externalId, id);
+    }
+    return Promise.resolve(ids);
+  }
+  updateListingDetail(listingId: string, description: string | null) {
+    for (const v of this.listings.values()) if (v.id === listingId) v.description = description;
+    return Promise.resolve();
+  }
+  insertDeal(listingId: string, deal: DealResult) {
+    if ([...this.deals.values()].some((d) => d.listingId === listingId)) return Promise.resolve(null);
+    const id = `D${listingId}`;
+    this.deals.set(id, { listingId, deal, notified: false });
+    return Promise.resolve(id);
+  }
+  pendingNotifications(minScore: number) {
+    return Promise.resolve(
+      [...this.deals.entries()].filter(([, d]) => !d.notified && d.deal.score >= minScore).map(([dealId, d]) => ({
+        dealId,
+        deal: d.deal,
+      })),
+    );
+  }
+  markNotified(dealId: string) {
+    this.deals.get(dealId)!.notified = true;
+    return Promise.resolve();
+  }
+}
+
+// 12 market comps around 56 € plus one great deal at 10 € (score ≥ 75)
+const market = [52, 55, 56, 56, 57, 58, 60, 54, 55, 56, 57, 59].map((p, i) =>
+  listing({ externalId: `m${i}`, price: p, listedAt: "2026-11-28T12:00:00Z" })
+);
+const hot = listing({ externalId: "hot", price: 22, shipping: 0 });
+
+function sources(over: Partial<ScanSources> = {}) {
+  const sent: string[] = [];
+  const s: ScanSources = {
+    search: () => Promise.resolve([...market, hot]),
+    detail: () => Promise.resolve({ description: "Top", imageUrls: ["https://img/1.jpg"] }),
+    notify: (dealId) => {
+      sent.push(dealId);
+      return Promise.resolve();
+    },
+    ...over,
+  };
+  return { s, sent };
+}
+
+Deno.test("first scan records all listings and observations", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  const { s } = sources();
+  const r = await runScan(store, s, now);
+  assertEquals(r.searches, 1);
+  assertEquals(r.listings, 13);
+  assertEquals(store.obs.length, 13);
+});
+
+Deno.test("hot deal is stored, detailed and notified once across runs", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  let call = 0;
+  const { s, sent } = sources({
+    search: () => Promise.resolve(call++ === 0 ? market : [...market, hot]),
+  });
+  await runScan(store, s, now);
+  const r2 = await runScan(store, s, now);
+  const r3 = await runScan(store, s, now);
+  assertEquals(r2.deals, 1);
+  assertEquals(r3.deals, 0);
+  assertEquals(sent, ["DLhot"]);
+  assertEquals(store.listings.get("hot")?.description, "Top");
+  assertEquals(store.obs.length, 13);
+});
+
+Deno.test("failing search does not stop the next one", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "bad", query: "bad", maxPrice: null }, { id: "s1", query: "polo", maxPrice: 60 }];
+  const { s } = sources({
+    search: (q) => q === "bad" ? Promise.reject(new Error("ebay 429")) : Promise.resolve(market),
+  });
+  const r = await runScan(store, s, now);
+  assertEquals(r.errors, ["bad: ebay 429"]);
+  assertEquals(r.listings, 12);
+});
+
+Deno.test("failed notification is retried on the next run", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  let call = 0;
+  let fail = true;
+  const sent: string[] = [];
+  const s: ScanSources = {
+    search: () => Promise.resolve(call++ === 0 ? market : [...market, hot]),
+    detail: () => Promise.resolve({ description: null, imageUrls: [] }),
+    notify: (id) => {
+      if (fail) return Promise.reject(new Error("telegram 429"));
+      sent.push(id);
+      return Promise.resolve();
+    },
+  };
+  await runScan(store, s, now);
+  const r2 = await runScan(store, s, now);
+  assertEquals(r2.notified, 0);
+  assertEquals(r2.errors, ["notify DLhot: telegram 429"]);
+  fail = false;
+  const r3 = await runScan(store, s, now);
+  assertEquals(r3.notified, 1);
+  assertEquals(sent, ["DLhot"]);
+});
+
+Deno.test("failing detail fetch still stores the deal", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  let call = 0;
+  const { s } = sources({
+    search: () => Promise.resolve(call++ === 0 ? market : [...market, hot]),
+    detail: () => Promise.reject(new Error("ebay 500")),
+  });
+  await runScan(store, s, now);
+  const r = await runScan(store, s, now);
+  assertEquals(r.deals, 1);
+});
