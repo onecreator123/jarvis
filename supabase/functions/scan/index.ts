@@ -3,7 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getAppToken, getItemDescription, searchItems } from "../_shared/ebay.ts";
 import { runScan, type ScanStore, type SearchRow } from "../_shared/scan.ts";
 import { formatDealMessage, sendDealMessage } from "../_shared/telegram.ts";
-import type { DealResult, NormalizedListing, Platform, Settings } from "../_shared/types.ts";
+import { itemKind } from "../_shared/kind.ts";
+import type { Comp, DealResult, NormalizedListing, Platform, Settings } from "../_shared/types.ts";
 
 const env = (k: string) => {
   const v = Deno.env.get(k);
@@ -96,18 +97,24 @@ class SupabaseStore implements ScanStore {
     if (!listings.length) return;
     check(
       await this.db.from("price_observations").insert(
-        listings.map((l) => ({ search_id: searchId, platform: l.platform, external_id: l.externalId, price: l.price })),
+        listings.map((l) => ({
+          search_id: searchId,
+          platform: l.platform,
+          external_id: l.externalId,
+          price: l.price,
+          kind: itemKind(l.title),
+        })),
       ),
     );
   }
 
-  async observedPrices(searchId: string, now: Date): Promise<number[]> {
+  async observedPrices(searchId: string, now: Date): Promise<Comp[]> {
     const since = new Date(now.getTime() - 14 * 864e5).toISOString();
     const rows = check(
-      await this.db.from("price_observations").select("price").eq("search_id", searchId).gte("observed_at", since)
+      await this.db.from("price_observations").select("price, kind").eq("search_id", searchId).gte("observed_at", since)
         .order("observed_at", { ascending: false }).limit(1000),
     ) as Row[];
-    return rows.map((r) => Number(r.price));
+    return rows.map((r) => ({ price: Number(r.price), kind: r.kind ?? null }));
   }
 
   async upsertListings(searchId: string, listings: NormalizedListing[], now: Date): Promise<Map<string, string>> {

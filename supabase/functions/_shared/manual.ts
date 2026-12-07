@@ -1,6 +1,7 @@
 import { computeMargin, robustMedian } from "./pricing.ts";
 import { detectWarnings, scoreDeal } from "./scoring.ts";
-import type { NormalizedListing, Settings } from "./types.ts";
+import { itemKind } from "./kind.ts";
+import type { Comp, NormalizedListing, Settings } from "./types.ts";
 
 const VINTED_HOST = /^(www\.)?vinted\.[a-z]{2,3}(\.[a-z]{2})?$/i;
 
@@ -39,11 +40,15 @@ const DEFAULT_VELOCITY = 0.5;
 /** Rates one listing Toni found himself, always returning the numbers so he sees why it is (not) worth it. */
 export function checkListing(a: {
   listing: NormalizedListing;
-  observedPrices: number[];
+  comps: Comp[];
   settings: Settings;
   now: Date;
 }): ManualCheck {
-  const { median: marketValue, n: compsCount } = robustMedian(a.observedPrices);
+  // Same kind of garment when there are enough of those, otherwise the whole search (flagged as uncertain).
+  const kind = itemKind(a.listing.title);
+  const same = a.comps.filter((c) => kind !== null && c.kind === kind);
+  const prices = (same.length >= 3 ? same : a.comps).map((c) => c.price);
+  const { median: marketValue, n: compsCount } = robustMedian(prices);
   if (marketValue === null) {
     return {
       marketValue: null, compsCount, marginEur: null, marginPct: null, score: null, confidence: 0, warnings: [],

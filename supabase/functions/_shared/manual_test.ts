@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { checkListing, parseVintedUrl } from "./manual.ts";
-import { listing, settings } from "./evaluate_test.ts";
+import { hoodies, listing, settings } from "./evaluate_test.ts";
 
 Deno.test("parseVintedUrl: item link with slug and tracking", () => {
   assertEquals(
@@ -28,10 +28,10 @@ Deno.test("parseVintedUrl: rejects non-Vinted and look-alike hosts", () => {
 
 const now = new Date("2026-11-29T12:10:00Z");
 const vinted = listing({ platform: "vinted", externalId: "5", price: 25, shipping: null, listedAt: null, sellerFeedbackCount: null });
-const comps = [50, 52, 54, 55, 56, 56, 57, 58, 60, 62];
+const comps = hoodies([50, 52, 54, 55, 56, 56, 57, 58, 60, 62]);
 
 Deno.test("checkListing: worth it with enough comps", () => {
-  const r = checkListing({ listing: vinted, observedPrices: comps, settings, now });
+  const r = checkListing({ listing: vinted, comps, settings, now });
   assertEquals(r.marketValue, 56);
   assertEquals(r.compsCount, 10);
   // cost 25 + 0.70 + 1.25 + 4.99 = 31.94; revenue 56 − 4.99 = 51.01
@@ -41,16 +41,21 @@ Deno.test("checkListing: worth it with enough comps", () => {
 });
 
 Deno.test("checkListing: returns numbers even when not worth it", () => {
-  const r = checkListing({ listing: { ...vinted, price: 45 }, observedPrices: comps, settings, now });
+  const r = checkListing({ listing: { ...vinted, price: 45 }, comps, settings, now });
   assertEquals(r.worthIt, false);
   assertEquals(typeof r.score, "number");
   assertEquals(r.marginEur! < settings.minMarginEur, true);
 });
 
 Deno.test("checkListing: no comps gives no market value", () => {
-  const r = checkListing({ listing: vinted, observedPrices: [], settings, now });
+  const r = checkListing({ listing: vinted, comps: [], settings, now });
   assertEquals(r.marketValue, null);
   assertEquals(r.marginEur, null);
   assertEquals(r.score, null);
   assertEquals(r.worthIt, false);
+});
+
+Deno.test("checkListing: uses same-kind comps when there are enough", () => {
+  const mixed = [...comps, ...[150, 160, 170].map((price) => ({ price, kind: "jacke" }))];
+  assertEquals(checkListing({ listing: vinted, comps: mixed, settings, now }).marketValue, 56);
 });

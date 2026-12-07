@@ -1,13 +1,14 @@
 import { assertEquals } from "@std/assert";
-import { runScan, type ScanSources, type ScanStore, type SearchRow } from "./scan.ts";
+import { MAX_NOTIFY_PER_RUN, runScan, type ScanSources, type ScanStore, type SearchRow } from "./scan.ts";
 import type { DealResult, NormalizedListing } from "./types.ts";
 import { listing, settings } from "./evaluate_test.ts";
+import { itemKind } from "./kind.ts";
 
 const now = new Date("2026-11-29T12:10:00Z");
 
 class MemStore implements ScanStore {
   searches: SearchRow[] = [];
-  obs: { searchId: string; externalId: string; price: number }[] = [];
+  obs: { searchId: string; externalId: string; price: number; kind: string | null }[] = [];
   listings = new Map<
     string,
     { id: string; searchId: string; listing: NormalizedListing; description?: string | null }
@@ -26,11 +27,11 @@ class MemStore implements ScanStore {
     return Promise.resolve();
   }
   insertObservations(searchId: string, ls: NormalizedListing[]) {
-    for (const l of ls) this.obs.push({ searchId, externalId: l.externalId, price: l.price });
+    for (const l of ls) this.obs.push({ searchId, externalId: l.externalId, price: l.price, kind: itemKind(l.title) });
     return Promise.resolve();
   }
   observedPrices(searchId: string) {
-    return Promise.resolve(this.obs.filter((o) => o.searchId === searchId).map((o) => o.price));
+    return Promise.resolve(this.obs.filter((o) => o.searchId === searchId).map(({ price, kind }) => ({ price, kind })));
   }
   upsertListings(searchId: string, ls: NormalizedListing[]) {
     const ids = new Map<string, string>();
@@ -218,4 +219,32 @@ Deno.test("details only for new deals and at most 15 per run", async () => {
   const r = await runScan(store, s, now);
   assertEquals(r.deals, 20);
   assertEquals(details, 15);
+});
+
+Deno.test("at most MAX_NOTIFY_PER_RUN messages per run, the rest follow later", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: null }];
+  const many = Array.from({ length: 8 }, (_, i) => listing({ externalId: `h${i}`, price: 20, shipping: 0 }));
+  let call = 0;
+  const { s, sent } = sources({ search: () => Promise.resolve(call++ === 0 ? market : [...market, ...many]) });
+  await runScan(store, s, now);
+  const r2 = await runScan(store, s, now);
+  assertEquals(r2.notified, MAX_NOTIFY_PER_RUN);
+  const r3 = await runScan(store, s, now);
+  assertEquals(r3.notified, 8 - MAX_NOTIFY_PER_RUN);
+  assertEquals(sent.length, 8);
+});
+
+Deno.test("deals with a warning are kept but not sent to Telegram", async () => {
+  const store = new MemStore();
+  // Low notify threshold so the warned deal is in the queue and the warning rule is what keeps it quiet.
+  store.loadSettings = () => Promise.resolve({ ...settings, notifyScore: 0 });
+  store.searches = [{ id: "s1", query: "polo", maxPrice: null }];
+  const fake = listing({ externalId: "fake", title: "Polo Ralph Lauren Hoodie Replica L", price: 20, shipping: 0 });
+  let call = 0;
+  const { s, sent } = sources({ search: () => Promise.resolve(call++ === 0 ? market : [...market, fake, hot]) });
+  await runScan(store, s, now);
+  await runScan(store, s, now);
+  assertEquals(sent, ["DLhot"]);
+  assertEquals(store.deals.get("DLfake")?.notified, true);
 });

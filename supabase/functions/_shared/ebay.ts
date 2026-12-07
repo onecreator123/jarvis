@@ -3,6 +3,8 @@ import type { NormalizedListing } from "./types.ts";
 const API = "https://api.ebay.com";
 /** A hanging connection must not eat the Edge Function's whole run time. */
 const TIMEOUT_MS = 10_000;
+/** eBay.de "Kleidung & Accessoires", so "supreme" finds no books, cards or copy paper. */
+export const CLOTHING_CATEGORY = "11450";
 const SIZE_PATTERN = /\b(XXS|XS|S|M|L|XL|XXL|XXXL)\b/;
 
 // deno-lint-ignore no-explicit-any
@@ -77,6 +79,7 @@ export async function searchItems(
   u.searchParams.set("q", query);
   u.searchParams.set("sort", "newlyListed");
   u.searchParams.set("limit", "200");
+  u.searchParams.set("category_ids", CLOTHING_CATEGORY);
   u.searchParams.set("filter", filter);
   const data = await ok(
     await fetchFn(u.toString(), { headers: headers(token), signal: AbortSignal.timeout(TIMEOUT_MS) }),

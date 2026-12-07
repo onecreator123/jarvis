@@ -1,11 +1,11 @@
 import { assertEquals } from "@std/assert";
 import { createHandler, type CheckDeps } from "./handler.ts";
-import { settings } from "../_shared/evaluate_test.ts";
+import { hoodies, settings } from "../_shared/evaluate_test.ts";
 
 const SEARCH = "3f8a2c1e-4b5d-4e6f-8a9b-0c1d2e3f4a5b";
-const comps = [50, 52, 54, 55, 56, 56, 57, 58, 60, 62];
+const comps = hoodies([50, 52, 54, 55, 56, 56, 57, 58, 60, 62]);
 
-function setup(o: { authorized?: boolean; prices?: number[] } = {}) {
+function setup(o: { authorized?: boolean; prices?: ReturnType<typeof hoodies> } = {}) {
   const saved: { searchId: string; title: string; price: number }[] = [];
   const deps: CheckDeps = {
     authorized: () => Promise.resolve(o.authorized ?? true),

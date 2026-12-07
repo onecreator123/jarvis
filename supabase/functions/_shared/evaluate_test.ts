@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { evaluateListings } from "./evaluate.ts";
-import type { NormalizedListing, Settings } from "./types.ts";
+import type { Comp, NormalizedListing, Settings } from "./types.ts";
 
 export const settings: Settings = {
   fees: {
@@ -30,12 +30,13 @@ export const listing = (o: Partial<NormalizedListing> = {}): NormalizedListing =
   sellerFeedbackCount: 42,
   ...o,
 });
-const obs = [52, 55, 56, 56, 57, 58, 60, 54, 55, 56, 57, 59];
+export const hoodies = (prices: number[]): Comp[] => prices.map((price) => ({ price, kind: "hoodie" }));
+const obs = hoodies([52, 55, 56, 56, 57, 58, 60, 54, 55, 56, 57, 59]);
 
 Deno.test("polo listing becomes a deal", () => {
   const r = evaluateListings({
     listings: [listing()],
-    observedPrices: obs,
+    comps: obs,
     knownExternalIds: new Set(),
     settings,
     now,
@@ -51,7 +52,7 @@ Deno.test("polo listing becomes a deal", () => {
 Deno.test("known listing is skipped", () => {
   const r = evaluateListings({
     listings: [listing()],
-    observedPrices: obs,
+    comps: obs,
     knownExternalIds: new Set(["1"]),
     settings,
     now,
@@ -62,7 +63,7 @@ Deno.test("known listing is skipped", () => {
 Deno.test("listing above market value is no deal", () => {
   const r = evaluateListings({
     listings: [listing({ price: 70 })],
-    observedPrices: obs,
+    comps: obs,
     knownExternalIds: new Set(),
     settings,
     now,
@@ -73,7 +74,7 @@ Deno.test("listing above market value is no deal", () => {
 Deno.test("missing shipping uses default shipping", () => {
   const r = evaluateListings({
     listings: [listing({ shipping: null })],
-    observedPrices: obs,
+    comps: obs,
     knownExternalIds: new Set(),
     settings,
     now,
@@ -84,7 +85,7 @@ Deno.test("missing shipping uses default shipping", () => {
 Deno.test("deals sorted by score descending", () => {
   const r = evaluateListings({
     listings: [listing(), listing({ externalId: "2", price: 15 })],
-    observedPrices: obs,
+    comps: obs,
     knownExternalIds: new Set(),
     settings,
     now,
@@ -93,19 +94,43 @@ Deno.test("deals sorted by score descending", () => {
 });
 
 Deno.test("no observations means no deal", () => {
-  const r = evaluateListings({ listings: [listing()], observedPrices: [], knownExternalIds: new Set(), settings, now });
+  const r = evaluateListings({ listings: [listing()], comps: [], knownExternalIds: new Set(), settings, now });
   assertEquals(r, []);
 });
 
-Deno.test("few comps still shown with uncertainty warning when score allows", () => {
+Deno.test("fewer than 5 comps of the same kind raise no deal", () => {
   const r = evaluateListings({
     listings: [listing({ price: 20 })],
-    observedPrices: [60, 62, 64],
+    comps: hoodies([60, 62, 64, 66]),
     knownExternalIds: new Set(),
     settings,
     now,
   });
-  assertEquals(r.length, 1);
-  assertEquals(r[0].warnings, ["Marktwert unsicher"]);
-  assertEquals(r[0].confidence, 0.2);
+  assertEquals(r, []);
+});
+
+Deno.test("a T-shirt is priced against T-shirts, not against jackets of the same search", () => {
+  const comps: Comp[] = [
+    ...[25, 26, 27, 28, 30].map((price) => ({ price, kind: "tshirt" })),
+    ...[150, 160, 170, 180, 190, 200].map((price) => ({ price, kind: "jacke" })),
+  ];
+  const r = evaluateListings({
+    listings: [listing({ title: "Stone Island T-Shirt M", price: 20 })],
+    comps,
+    knownExternalIds: new Set(),
+    settings,
+    now,
+  });
+  assertEquals(r, []);
+});
+
+Deno.test("titles that are not clothing raise no deal", () => {
+  const r = evaluateListings({
+    listings: [listing({ title: "One Vote Away: How a Single Supreme Court Seat", price: 5 })],
+    comps: hoodies([80, 85, 90, 85, 85]).map((c) => ({ ...c, kind: null })),
+    knownExternalIds: new Set(),
+    settings,
+    now,
+  });
+  assertEquals(r, []);
 });

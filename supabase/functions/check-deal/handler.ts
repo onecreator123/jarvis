@@ -1,11 +1,11 @@
 import { checkListing, type ManualCheck, parseVintedUrl } from "../_shared/manual.ts";
-import type { NormalizedListing, Settings } from "../_shared/types.ts";
+import type { Comp, NormalizedListing, Settings } from "../_shared/types.ts";
 
 export interface CheckDeps {
   /** True when the request carries a logged-in user's token. */
   authorized(req: Request): Promise<boolean>;
   loadSettings(): Promise<Settings>;
-  observedPrices(searchId: string, now: Date): Promise<number[]>;
+  observedPrices(searchId: string, now: Date): Promise<Comp[]>;
   /** Stores the listing and its deal (without a Telegram message) and returns the deal id. */
   save(searchId: string, listing: NormalizedListing, check: ManualCheck, now: Date): Promise<string>;
 }
@@ -69,7 +69,7 @@ export function createHandler(deps: CheckDeps, clock: () => Date = () => new Dat
       sellerFeedbackCount: null,
     };
     const [settings, prices] = await Promise.all([deps.loadSettings(), deps.observedPrices(searchId, now)]);
-    const result = checkListing({ listing, observedPrices: prices, settings, now });
+    const result = checkListing({ listing, comps: prices, settings, now });
     if (b?.save !== true) return json({ result });
     if (result.marketValue === null) return fail("Ohne Vergleichspreise kann Jarvis den Deal nicht speichern.");
     const dealId = await deps.save(searchId, listing, result, now);

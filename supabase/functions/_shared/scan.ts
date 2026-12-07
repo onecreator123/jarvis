@@ -1,5 +1,5 @@
 import { evaluateListings } from "./evaluate.ts";
-import type { DealResult, NormalizedListing, Settings } from "./types.ts";
+import type { Comp, DealResult, NormalizedListing, Settings } from "./types.ts";
 
 export interface SearchRow {
   id: string;
@@ -17,7 +17,7 @@ export interface ScanStore {
   touchListings(externalIds: string[], now: Date): Promise<void>;
   insertObservations(searchId: string, listings: NormalizedListing[]): Promise<void>;
   /** Prices observed for this search in the last 14 days. */
-  observedPrices(searchId: string, now: Date): Promise<number[]>;
+  observedPrices(searchId: string, now: Date): Promise<Comp[]>;
   /** Returns externalId → listing row id. */
   upsertListings(searchId: string, listings: NormalizedListing[], now: Date): Promise<Map<string, string>>;
   updateListingDetail(listingId: string, description: string | null, imageUrls: string[]): Promise<void>;
@@ -44,6 +44,9 @@ export interface ScanResult {
 /** Detail calls cost eBay quota and run time; the rest keep their summary data. */
 export const MAX_DETAILS_PER_RUN = 15;
 
+/** Telegram messages per run, so a first scan or a bad search cannot flood the phone. */
+export const MAX_NOTIFY_PER_RUN = 5;
+
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function runScan(store: ScanStore, src: ScanSources, now: Date): Promise<ScanResult> {
@@ -62,8 +65,8 @@ export async function runScan(store: ScanStore, src: ScanSources, now: Date): Pr
       if (known.size) await store.touchListings([...known], now);
       // One observation per listing, so long-running listings do not dominate the market value.
       await store.insertObservations(s.id, fresh);
-      const observedPrices = await store.observedPrices(s.id, now);
-      const deals = evaluateListings({ listings: fresh, observedPrices, knownExternalIds: known, settings, now })
+      const comps = await store.observedPrices(s.id, now);
+      const deals = evaluateListings({ listings: fresh, comps, knownExternalIds: known, settings, now })
         .filter((d) => s.maxPrice === null || d.listing.price <= s.maxPrice);
       const ids = await store.upsertListings(s.id, fresh, now);
       for (const d of deals) {
@@ -90,6 +93,12 @@ export async function runScan(store: ScanStore, src: ScanSources, now: Date): Pr
   }
 
   for (const p of await store.pendingNotifications(settings.notifyScore)) {
+    // Deals with a warning stay in the app but do not ping the phone.
+    if (p.deal.warnings.length) {
+      await store.markNotified(p.dealId);
+      continue;
+    }
+    if (r.notified >= MAX_NOTIFY_PER_RUN) break;
     try {
       await src.notify(p.dealId, p.deal);
       await store.markNotified(p.dealId);

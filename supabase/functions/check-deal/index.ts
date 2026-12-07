@@ -45,10 +45,10 @@ Deno.serve(async (req) => {
     async observedPrices(searchId, now) {
       const since = new Date(now.getTime() - 14 * 864e5).toISOString();
       const rows = check(
-        await db.from("price_observations").select("price").eq("search_id", searchId).gte("observed_at", since)
+        await db.from("price_observations").select("price, kind").eq("search_id", searchId).gte("observed_at", since)
           .order("observed_at", { ascending: false }).limit(1000),
       ) as Row[];
-      return rows.map((r) => Number(r.price));
+      return rows.map((r) => ({ price: Number(r.price), kind: r.kind ?? null }));
     },
     async save(searchId, l, c, now) {
       const listing = check(

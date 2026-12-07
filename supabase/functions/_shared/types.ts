@@ -16,6 +16,12 @@ export interface NormalizedListing {
   sellerFeedbackCount: number | null;
 }
 
+/** One observed market price and the kind of garment it was for. */
+export interface Comp {
+  price: number;
+  kind: string | null;
+}
+
 export interface Fees {
   buyerFee: number;
   buyerFeePct: number;

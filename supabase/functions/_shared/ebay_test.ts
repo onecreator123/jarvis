@@ -70,6 +70,7 @@ Deno.test("searchItems builds url and maps results", async () => {
   assertEquals(u.searchParams.get("sort"), "newlyListed");
   assertEquals(u.searchParams.get("limit"), "200");
   assertEquals(u.searchParams.get("filter"), "buyingOptions:{FIXED_PRICE},price:[..40],priceCurrency:EUR");
+  assertEquals(u.searchParams.get("category_ids"), "11450");
   const h = new Headers(f.calls[0].init?.headers);
   assertEquals(h.get("X-EBAY-C-MARKETPLACE-ID"), "EBAY_DE");
   assertEquals(h.get("Authorization"), "Bearer tok");
