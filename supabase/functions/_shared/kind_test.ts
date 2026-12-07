@@ -27,6 +27,13 @@ const cases: [string, string | null][] = [
   ["adidas Towel Unisex Handtuch 1 x 0,5 m", null],
   ["One Vote Away: How a Single Supreme Court Seat", null],
   ["TOPPS Match Attax Supreme Master Harry Kane", null],
+  ["Nike Air Max UK1 EU33 Kinder Schwarz Pink Sneaker", null],
+  ["Stone Island Junior, T-shirt, Größe: 142, Schwarz", null],
+  ["Polo Ralph Lauren, Sweatshirt, Größe: 92, Blau", null],
+  ["Jungen Sportschuhe Adidas (Hoops 3.0 K), Größe 31", null],
+  ["adidas AltaVenture Sneaker Baby grau/rosa", null],
+  ["Nike Air Max 90 Sneaker EU 43", "schuhe"],
+  ["Stüssy Hoodie Größe L", "hoodie"],
 ];
 
 for (const [title, kind] of cases) {

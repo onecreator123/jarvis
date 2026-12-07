@@ -20,8 +20,12 @@ const KINDS: [string, RegExp][] = [
   ["tshirt", /t-?shirt|\btee\b|longsleeve|\bshirt\b/],
 ];
 
+/** Kids' clothing sells for far less than adult sizes of the same brand, so it is left out entirely. */
+const KIDS = /kinder|\bkids?\b|junior|jungen|m(ä|ae)dchen|\bbaby|toddler|\bgr(ö|oe)(ß|ss)e:?\s*(5[06]|6[28]|7[4-9]|8[06]|9[28]|1[0-6][0-9])\b|\bgr\.?\s*(9[28]|1[0-6][0-9])\b|\beu\s*(1[6-9]|2[0-9]|3[0-4])\b/;
+
 export function itemKind(title: string): string | null {
   const t = title.toLowerCase();
+  if (KIDS.test(t)) return null;
   for (const [kind, re] of KINDS) if (re.test(t)) return kind;
   return null;
 }
