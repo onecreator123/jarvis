@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { ScoreTag } from "@/components/ScoreTag";
 import { Button, Chip, Field, Notice, Screen, styles } from "@/components/ui";
 import { data } from "@/lib/data";
-import { formatEuro, formatPct } from "@/lib/format";
+import { formatEuro, formatPct, formatSellRate } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { CheckInput, CheckResult, Search } from "@/lib/types";
 import { color, font } from "@/theme";
@@ -152,6 +152,7 @@ function ResultCard({ result: r }: { result: CheckResult }) {
             {formatPct(r.marginPct)} auf deinen Einsatz. Üblicher Verkaufspreis ca. {formatEuro(r.marketValue)},
             aus {r.compsCount} Vergleichspreisen.
           </Text>
+          <Text style={styles.muted}>{formatSellRate(r.sellRate)}</Text>
         </View>
         <ScoreTag score={r.score} size="lg" />
       </View>

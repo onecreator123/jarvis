@@ -11,6 +11,7 @@ function setup(o: { authorized?: boolean; prices?: ReturnType<typeof hoodies> } 
     authorized: () => Promise.resolve(o.authorized ?? true),
     loadSettings: () => Promise.resolve(settings),
     observedPrices: () => Promise.resolve(o.prices ?? comps),
+    sellSamples: () => Promise.resolve([]),
     save: (searchId, l) => {
       saved.push({ searchId, title: l.title, price: l.price });
       return Promise.resolve("deal-1");

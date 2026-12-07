@@ -1,6 +1,7 @@
 import { computeMargin, robustMedian } from "./pricing.ts";
 import { detectWarnings, scoreDeal } from "./scoring.ts";
 import { itemKind } from "./kind.ts";
+import { velocityScore } from "./velocity.ts";
 import type { Comp, NormalizedListing, Settings } from "./types.ts";
 
 const VINTED_HOST = /^(www\.)?vinted\.[a-z]{2,3}(\.[a-z]{2})?$/i;
@@ -30,17 +31,17 @@ export interface ManualCheck {
   score: number | null;
   confidence: number;
   warnings: string[];
+  /** Share of this kind gone within a few days, null while unknown. */
+  sellRate: number | null;
   /** Meets the same thresholds as automatically found deals. */
   worthIt: boolean;
 }
-
-/** Phase 1: sell-through speed is not measured yet (same as the scan). */
-const DEFAULT_VELOCITY = 0.5;
 
 /** Rates one listing Toni found himself, always returning the numbers so he sees why it is (not) worth it. */
 export function checkListing(a: {
   listing: NormalizedListing;
   comps: Comp[];
+  sellRates?: Map<string, number>;
   settings: Settings;
   now: Date;
 }): ManualCheck {
@@ -48,12 +49,13 @@ export function checkListing(a: {
   const kind = itemKind(a.listing.title);
   const same = a.comps.filter((c) => kind !== null && c.kind === kind);
   const mixed = same.length < 3;
+  const sellRate = kind === null ? null : a.sellRates?.get(kind) ?? null;
   const prices = (mixed ? a.comps : same).map((c) => c.price);
   const { median: marketValue, n: compsCount } = robustMedian(prices);
   if (marketValue === null) {
     return {
       marketValue: null, compsCount, marginEur: null, marginPct: null, score: null, confidence: 0, warnings: [],
-      worthIt: false,
+      sellRate, worthIt: false,
     };
   }
   const l = a.listing;
@@ -69,10 +71,10 @@ export function checkListing(a: {
   if (mixed && !warnings.includes("Marktwert unsicher")) warnings.push("Marktwert unsicher");
   const ageMinutes = l.listedAt ? Math.max(0, (a.now.getTime() - Date.parse(l.listedAt)) / 60000) : 0;
   const { score, confidence } = scoreDeal({
-    marginEur, marginPct, compsCount, velocity: DEFAULT_VELOCITY, ageMinutes, warnings,
+    marginEur, marginPct, compsCount, velocity: velocityScore(sellRate), ageMinutes, warnings,
   });
   return {
-    marketValue, compsCount, marginEur, marginPct, score, confidence, warnings,
+    marketValue, compsCount, marginEur, marginPct, score, confidence, warnings, sellRate,
     worthIt: marginEur >= a.settings.minMarginEur && score >= a.settings.minScore,
   };
 }

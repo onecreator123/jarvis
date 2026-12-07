@@ -50,6 +50,13 @@ Deno.serve(async (req) => {
       ) as Row[];
       return rows.map((r) => ({ price: Number(r.price), kind: r.kind ?? null }));
     },
+    async sellSamples(searchId) {
+      const rows = check(
+        await db.from("price_observations").select("kind, sold").eq("search_id", searchId).eq("tracked", true)
+          .not("sold", "is", null).order("observed_at", { ascending: false }).limit(1000),
+      ) as Row[];
+      return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
+    },
     async save(searchId, l, c, now) {
       const listing = check(
         await db.from("listings").upsert({
@@ -62,7 +69,7 @@ Deno.serve(async (req) => {
         await db.from("deals").upsert({
           listing_id: listing.id, market_value: c.marketValue, margin_eur: c.marginEur, margin_pct: c.marginPct,
           score: c.score, comps_count: c.compsCount, confidence: c.confidence, warnings: c.warnings,
-          notified: true, dismissed: false,
+          sell_rate: c.sellRate, notified: true, dismissed: false,
         }, { onConflict: "listing_id" }).select("id").single(),
       ) as Row;
       return deal.id;

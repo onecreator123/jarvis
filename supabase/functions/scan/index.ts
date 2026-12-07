@@ -1,9 +1,10 @@
 // Scheduled every 10 minutes by pg_cron (see migrations/20261129000002_cron.sql).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getAppToken, getItemDescription, searchItems } from "../_shared/ebay.ts";
+import { getAppToken, getItemDescription, isItemGone, searchItems } from "../_shared/ebay.ts";
 import { runScan, type ScanStore, type SearchRow } from "../_shared/scan.ts";
 import { formatDealMessage, sendDealMessage } from "../_shared/telegram.ts";
 import { itemKind } from "../_shared/kind.ts";
+import type { SellSample } from "../_shared/velocity.ts";
 import type { Comp, DealResult, NormalizedListing, Platform, Settings } from "../_shared/types.ts";
 
 const env = (k: string) => {
@@ -93,7 +94,7 @@ class SupabaseStore implements ScanStore {
     );
   }
 
-  async insertObservations(searchId: string, listings: NormalizedListing[]): Promise<void> {
+  async insertObservations(searchId: string, listings: NormalizedListing[], tracked: Set<string>): Promise<void> {
     if (!listings.length) return;
     check(
       await this.db.from("price_observations").insert(
@@ -103,6 +104,7 @@ class SupabaseStore implements ScanStore {
           external_id: l.externalId,
           price: l.price,
           kind: itemKind(l.title),
+          tracked: tracked.has(l.externalId),
         })),
       ),
     );
@@ -115,6 +117,28 @@ class SupabaseStore implements ScanStore {
         .order("observed_at", { ascending: false }).limit(1000),
     ) as Row[];
     return rows.map((r) => ({ price: Number(r.price), kind: r.kind ?? null }));
+  }
+
+  async sellSamples(searchId: string): Promise<SellSample[]> {
+    const rows = check(
+      await this.db.from("price_observations").select("kind, sold").eq("search_id", searchId).eq("tracked", true)
+        .not("sold", "is", null).order("observed_at", { ascending: false }).limit(1000),
+    ) as Row[];
+    return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
+  }
+
+  async dueChecks(before: Date, limit: number): Promise<{ id: string; externalId: string }[]> {
+    const rows = check(
+      await this.db.from("price_observations").select("id, external_id").eq("tracked", true).is("checked_at", null)
+        .lte("observed_at", before.toISOString()).order("observed_at", { ascending: true }).limit(limit),
+    ) as Row[];
+    return rows.map((r) => ({ id: String(r.id), externalId: r.external_id }));
+  }
+
+  async recordCheck(id: string, sold: boolean | null, now: Date): Promise<void> {
+    check(
+      await this.db.from("price_observations").update({ sold, checked_at: now.toISOString() }).eq("id", Number(id)),
+    );
   }
 
   async upsertListings(searchId: string, listings: NormalizedListing[], now: Date): Promise<Map<string, string>> {
@@ -143,6 +167,7 @@ class SupabaseStore implements ScanStore {
         comps_count: d.compsCount,
         confidence: d.confidence,
         warnings: d.warnings,
+        sell_rate: d.sellRate,
       }, { onConflict: "listing_id", ignoreDuplicates: true }).select("id"),
     ) as Row[];
     return rows[0]?.id ?? null;
@@ -164,6 +189,7 @@ class SupabaseStore implements ScanStore {
         compsCount: r.comps_count,
         confidence: Number(r.confidence),
         warnings: r.warnings,
+        sellRate: r.sell_rate === null ? null : Number(r.sell_rate),
       },
     }));
   }
@@ -193,6 +219,7 @@ Deno.serve(async (req) => {
   const result = await runScan(new SupabaseStore(db), {
     search: (q, max) => searchItems(token, q, max),
     detail: (id) => getItemDescription(token, id),
+    isGone: (id) => isItemGone(token, id),
     notify: (dealId, deal) =>
       sendDealMessage(
         env("TELEGRAM_BOT_TOKEN"),

@@ -1,4 +1,4 @@
-import { formatAge, formatEuro, formatPct, htmlToText } from "../format";
+import { formatAge, formatEuro, formatPct, formatSellRate, htmlToText } from "../format";
 
 const NB = " ";
 
@@ -25,4 +25,11 @@ test("htmlToText strips tags and entities, keeps line breaks", () => {
     "Top Zustand\nGröße L & mehr",
   );
   expect(htmlToText(null)).toBe("");
+});
+
+test("formatSellRate labels speed and handles unknown", () => {
+  expect(formatSellRate(null)).toBe("Verkaufstempo: wird noch gemessen");
+  expect(formatSellRate(0.6)).toBe("Verkauft sich schnell: 60 % sind nach 4 Tagen weg");
+  expect(formatSellRate(0.3)).toBe("Verkauft sich normal: 30 % sind nach 4 Tagen weg");
+  expect(formatSellRate(0.1)).toBe("Verkauft sich langsam: 10 % sind nach 4 Tagen weg");
 });

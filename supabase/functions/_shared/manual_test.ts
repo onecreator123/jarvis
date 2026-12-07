@@ -65,3 +65,9 @@ Deno.test("checkListing: falls back to all comps and says so when the kind is un
   assertEquals(r.marketValue, 56);
   assertEquals(r.warnings.includes("Marktwert unsicher"), true);
 });
+
+Deno.test("checkListing: uses the measured sell speed of the kind", () => {
+  const r = checkListing({ listing: vinted, comps, sellRates: new Map([["hoodie", 0.7]]), settings, now });
+  assertEquals(r.sellRate, 0.7);
+  assertEquals(r.score! > checkListing({ listing: vinted, comps, settings, now }).score!, true);
+});

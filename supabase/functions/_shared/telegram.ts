@@ -1,4 +1,5 @@
 import type { DealResult } from "./types.ts";
+import { SELL_WINDOW_DAYS } from "./velocity.ts";
 
 const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 const esc = (s: string) =>
@@ -10,6 +11,9 @@ export function formatDealMessage(d: DealResult, appUrl: string, dealId: string)
     `Kauf ${euro.format(d.listing.price)} → Verkauf ca. ${euro.format(d.marketValue)}`,
     `Marge ${euro.format(d.marginEur)} (${Math.round(d.marginPct * 100)} %) · Score ${d.score}`,
   ];
+  if (d.sellRate !== null) {
+    lines.push(`🚀 ${Math.round(d.sellRate * 100)} % davon sind nach ${SELL_WINDOW_DAYS} Tagen verkauft`);
+  }
   if (d.warnings.length) lines.push(`⚠️ ${d.warnings.join(", ")}`);
   lines.push(
     `<a href="${esc(d.listing.url)}">Zur Anzeige</a> · <a href="${

@@ -10,7 +10,7 @@ function deal(
 ): Deal {
   return {
     id, marketValue: market, marginEur: margin, marginPct: Math.round((margin / (price + 4.99)) * 100) / 100, score,
-    compsCount: comps, warnings, createdAt: ago(minutes),
+    compsCount: comps, warnings, sellRate: comps >= 9 ? Math.round(comps * 4) / 100 : null, createdAt: ago(minutes),
     listing: {
       id: `l-${id}`, platform, title, size, condition: "Gebraucht", price, shipping: 4.99,
       url: "https://www.ebay.de", imageUrls: [img(id), img(id + "b")],
@@ -61,7 +61,7 @@ export function createDemoData(): DataSource {
     const marginPct = Math.round((marginEur / cost) * 100) / 100;
     const score = Math.max(0, Math.min(100, Math.round(20 + marginEur * 2)));
     return {
-      marketValue: 56, compsCount: 12, marginEur, marginPct, score, warnings: [],
+      marketValue: 56, compsCount: 12, marginEur, marginPct, score, warnings: [], sellRate: 0.48,
       worthIt: marginEur >= settings.minMarginEur && score >= settings.minScore,
     };
   }

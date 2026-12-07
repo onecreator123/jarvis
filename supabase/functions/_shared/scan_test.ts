@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { MAX_NOTIFY_PER_RUN, runScan, type ScanSources, type ScanStore, type SearchRow } from "./scan.ts";
+import { MAX_CHECKS_PER_RUN, MAX_DETAILS_PER_RUN, MAX_NOTIFY_PER_RUN, runScan, type ScanSources, type ScanStore, type SearchRow } from "./scan.ts";
 import type { DealResult, NormalizedListing } from "./types.ts";
 import { listing, settings } from "./evaluate_test.ts";
 import { itemKind } from "./kind.ts";
@@ -8,7 +8,18 @@ const now = new Date("2026-11-29T12:10:00Z");
 
 class MemStore implements ScanStore {
   searches: SearchRow[] = [];
-  obs: { searchId: string; externalId: string; price: number; kind: string | null }[] = [];
+  obs: {
+    id: string;
+    searchId: string;
+    externalId: string;
+    price: number;
+    kind: string | null;
+    tracked: boolean;
+    observedAt: Date;
+    sold?: boolean | null;
+    checkedAt?: Date;
+  }[] = [];
+  runAt = now;
   listings = new Map<
     string,
     { id: string; searchId: string; listing: NormalizedListing; description?: string | null }
@@ -26,8 +37,31 @@ class MemStore implements ScanStore {
   touchListings() {
     return Promise.resolve();
   }
-  insertObservations(searchId: string, ls: NormalizedListing[]) {
-    for (const l of ls) this.obs.push({ searchId, externalId: l.externalId, price: l.price, kind: itemKind(l.title) });
+  insertObservations(searchId: string, ls: NormalizedListing[], tracked: Set<string>) {
+    for (const l of ls) {
+      this.obs.push({
+        id: `O${this.obs.length}`, searchId, externalId: l.externalId, price: l.price, kind: itemKind(l.title),
+        tracked: tracked.has(l.externalId), observedAt: this.runAt,
+      });
+    }
+    return Promise.resolve();
+  }
+  sellSamples(searchId: string) {
+    return Promise.resolve(
+      this.obs.filter((o) => o.searchId === searchId && o.tracked && typeof o.sold === "boolean")
+        .map((o) => ({ kind: o.kind, sold: o.sold as boolean })),
+    );
+  }
+  dueChecks(before: Date, limit: number) {
+    return Promise.resolve(
+      this.obs.filter((o) => o.tracked && !o.checkedAt && o.observedAt <= before).slice(0, limit)
+        .map((o) => ({ id: o.id, externalId: o.externalId })),
+    );
+  }
+  recordCheck(id: string, sold: boolean | null, at: Date) {
+    const o = this.obs.find((x) => x.id === id)!;
+    o.sold = sold;
+    o.checkedAt = at;
     return Promise.resolve();
   }
   observedPrices(searchId: string) {
@@ -78,6 +112,7 @@ function sources(over: Partial<ScanSources> = {}) {
   const s: ScanSources = {
     search: () => Promise.resolve([...market, hot]),
     detail: () => Promise.resolve({ description: "Top", imageUrls: ["https://img/1.jpg"] }),
+    isGone: () => Promise.resolve(true),
     notify: (dealId) => {
       sent.push(dealId);
       return Promise.resolve();
@@ -134,6 +169,7 @@ Deno.test("failed notification is retried on the next run", async () => {
   const s: ScanSources = {
     search: () => Promise.resolve(call++ === 0 ? market : [...market, hot]),
     detail: () => Promise.resolve({ description: null, imageUrls: [] }),
+    isGone: () => Promise.resolve(false),
     notify: (id) => {
       if (fail) return Promise.reject(new Error("telegram 429"));
       sent.push(id);
@@ -198,7 +234,7 @@ Deno.test("max price filters deals but not the market comps", async () => {
   assertEquals([...store.deals.keys()], ["DLcheap"]);
 });
 
-Deno.test("details only for new deals and at most 15 per run", async () => {
+Deno.test("details only for new deals and at most MAX_DETAILS_PER_RUN per run", async () => {
   const store = new MemStore();
   store.searches = [{ id: "s1", query: "polo", maxPrice: null }];
   const many = Array.from({ length: 20 }, (_, i) => listing({ externalId: `h${i}`, price: 20, shipping: 0 }));
@@ -218,7 +254,7 @@ Deno.test("details only for new deals and at most 15 per run", async () => {
   await runScan(store, s, now);
   const r = await runScan(store, s, now);
   assertEquals(r.deals, 20);
-  assertEquals(details, 15);
+  assertEquals(details, MAX_DETAILS_PER_RUN);
 });
 
 Deno.test("at most MAX_NOTIFY_PER_RUN messages per run, the rest follow later", async () => {
@@ -247,4 +283,48 @@ Deno.test("deals with a warning are kept but not sent to Telegram", async () => 
   await runScan(store, s, now);
   assertEquals(sent, ["DLhot"]);
   assertEquals(store.deals.get("DLfake")?.notified, true);
+});
+
+Deno.test("follows one new garment per search and checks it after the sell window", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  const gone: string[] = [];
+  const { s } = sources({
+    isGone: (id) => {
+      gone.push(id);
+      return Promise.resolve(id === "m0");
+    },
+  });
+  await runScan(store, s, now);
+  assertEquals(store.obs.filter((o) => o.tracked).map((o) => o.externalId), ["m0"]);
+  // Too early: nothing is checked yet.
+  assertEquals((await runScan(store, s, new Date(now.getTime() + 3 * 864e5))).checked, 0);
+  const later = await runScan(store, s, new Date(now.getTime() + 5 * 864e5));
+  assertEquals(later.checked, 1);
+  assertEquals(gone, ["m0"]);
+  assertEquals(store.obs.find((o) => o.externalId === "m0")!.sold, true);
+});
+
+Deno.test("an eBay error while checking leaves the sample out and is reported", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  const { s } = sources({ isGone: () => Promise.reject(new Error("ebay 500")) });
+  await runScan(store, s, now);
+  const r = await runScan(store, s, new Date(now.getTime() + 5 * 864e5));
+  assertEquals(r.checked, 1);
+  assertEquals(r.errors, ["check m0: ebay 500"]);
+  assertEquals(store.obs.find((o) => o.externalId === "m0")!.sold, null);
+});
+
+Deno.test("checks per run are capped", async () => {
+  const store = new MemStore();
+  store.searches = [{ id: "s1", query: "polo", maxPrice: 60 }];
+  for (let i = 0; i < MAX_CHECKS_PER_RUN + 5; i++) {
+    store.obs.push({
+      id: `X${i}`, searchId: "s1", externalId: `x${i}`, price: 50, kind: "hoodie", tracked: true,
+      observedAt: new Date(now.getTime() - 10 * 864e5),
+    });
+  }
+  const { s } = sources();
+  assertEquals((await runScan(store, s, now)).checked, MAX_CHECKS_PER_RUN);
 });

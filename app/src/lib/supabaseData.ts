@@ -14,7 +14,8 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 
 const toDeal = (r: Row): Deal => ({
   id: r.id, marketValue: Number(r.market_value), marginEur: Number(r.margin_eur), marginPct: Number(r.margin_pct),
-  score: r.score, compsCount: r.comps_count, warnings: r.warnings ?? [], createdAt: r.created_at,
+  score: r.score, compsCount: r.comps_count, warnings: r.warnings ?? [],
+  sellRate: r.sell_rate === null || r.sell_rate === undefined ? null : Number(r.sell_rate), createdAt: r.created_at,
   listing: {
     id: r.listings.id, platform: r.listings.platform as Platform, title: r.listings.title, size: r.listings.size,
     condition: r.listings.condition, price: Number(r.listings.price),

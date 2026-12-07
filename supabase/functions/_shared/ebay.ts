@@ -103,3 +103,27 @@ export async function getItemDescription(
     .filter((u): u is string => typeof u === "string");
   return { description: data.description ?? data.shortDescription ?? null, imageUrls };
 }
+
+/**
+ * True when the listing is gone from eBay (sold or ended). eBay answers 404 for ended listings; a listing that is
+ * still shown can also be sold out or past its end date.
+ */
+export async function isItemGone(
+  token: string,
+  itemId: string,
+  now: Date = new Date(),
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  const res = await fetchFn(`${API}/buy/browse/v1/item/${encodeURIComponent(itemId)}?fieldgroups=COMPACT`, {
+    headers: headers(token),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 404 || res.status === 410) {
+    await res.body?.cancel();
+    return true;
+  }
+  const data = await ok(res);
+  if (data.estimatedAvailabilities?.[0]?.estimatedAvailabilityStatus === "OUT_OF_STOCK") return true;
+  const end = typeof data.itemEndDate === "string" ? Date.parse(data.itemEndDate) : NaN;
+  return Number.isFinite(end) && end <= now.getTime();
+}

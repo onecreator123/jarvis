@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "@std/assert";
-import { getAppToken, getItemDescription, mapItemSummary, searchItems } from "./ebay.ts";
+import { getAppToken, getItemDescription, isItemGone, mapItemSummary, searchItems } from "./ebay.ts";
 
 const fixture = JSON.parse(await Deno.readTextFile(new URL("./fixtures/ebay_search.json", import.meta.url)));
 
@@ -108,4 +108,24 @@ Deno.test("every eBay request has a timeout signal", async () => {
   const d = fakeFetch({});
   await getItemDescription("tok", "1", d.fn);
   for (const c of [f.calls[0], t.calls[0], d.calls[0]]) assertEquals(c.init?.signal instanceof AbortSignal, true);
+});
+
+Deno.test("isItemGone: 404 means gone", async () => {
+  const f = fakeFetch({ errors: [{ errorId: 11001 }] }, 404);
+  assertEquals(await isItemGone("tok", "v1|1|0", new Date(), f.fn), true);
+  assertEquals(f.calls[0].url, "https://api.ebay.com/buy/browse/v1/item/v1%7C1%7C0?fieldgroups=COMPACT");
+  assertEquals(f.calls[0].init?.signal instanceof AbortSignal, true);
+});
+
+Deno.test("isItemGone: online, sold out or ended", async () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const online = { estimatedAvailabilities: [{ estimatedAvailabilityStatus: "IN_STOCK" }], itemEndDate: "2027-01-01T00:00:00Z" };
+  assertEquals(await isItemGone("t", "1", now, fakeFetch(online).fn), false);
+  const soldOut = { estimatedAvailabilities: [{ estimatedAvailabilityStatus: "OUT_OF_STOCK" }] };
+  assertEquals(await isItemGone("t", "1", now, fakeFetch(soldOut).fn), true);
+  assertEquals(await isItemGone("t", "1", now, fakeFetch({ itemEndDate: "2026-12-09T00:00:00Z" }).fn), true);
+});
+
+Deno.test("isItemGone: other errors are thrown", async () => {
+  await assertRejects(() => isItemGone("t", "1", new Date(), fakeFetch({}, 500).fn), Error, "ebay 500");
 });

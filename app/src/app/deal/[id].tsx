@@ -5,7 +5,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ScoreTag } from "@/components/ScoreTag";
 import { Button, Notice, Screen, styles } from "@/components/ui";
 import { data } from "@/lib/data";
-import { formatEuro, formatPct, htmlToText } from "@/lib/format";
+import { formatEuro, formatPct, formatSellRate, htmlToText } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { type AppSettings, type Deal, PLATFORM_LABEL } from "@/lib/types";
 import { color, font } from "@/theme";
@@ -94,6 +94,7 @@ export default function DealDetail() {
         <Text style={styles.muted}>
           {formatPct(deal.marginPct)} auf deinen Einsatz, basierend auf {deal.compsCount} Vergleichspreisen
         </Text>
+        <Text style={styles.muted}>{formatSellRate(deal.sellRate)}</Text>
         <View style={s.table}>
           <Row label="Kaufpreis" value={formatEuro(l.price)} />
           {buyerFee > 0 && <Row label="Käufergebühr" value={formatEuro(buyerFee)} />}

@@ -1,10 +1,8 @@
 import { computeMargin, robustMedian } from "./pricing.ts";
 import { detectWarnings, scoreDeal } from "./scoring.ts";
 import { itemKind } from "./kind.ts";
+import { velocityScore } from "./velocity.ts";
 import type { Comp, DealResult, NormalizedListing, Settings } from "./types.ts";
-
-/** Phase 1: sell-through speed is not measured yet. */
-const DEFAULT_VELOCITY = 0.5;
 
 /** Below this many comps of the same kind the market value is a guess, so no deal is raised. */
 export const MIN_COMPS = 5;
@@ -13,6 +11,8 @@ export function evaluateListings(a: {
   listings: NormalizedListing[];
   comps: Comp[];
   knownExternalIds: Set<string>;
+  /** Kind → share sold within a few days; kinds without enough data count as neutral. */
+  sellRates?: Map<string, number>;
   settings: Settings;
   now: Date;
 }): DealResult[] {
@@ -39,17 +39,18 @@ export function evaluateListings(a: {
       compsCount,
       sellerFeedbackCount: listing.sellerFeedbackCount,
     });
+    const sellRate = a.sellRates?.get(kind) ?? null;
     const ageMinutes = listing.listedAt ? Math.max(0, (a.now.getTime() - Date.parse(listing.listedAt)) / 60000) : 0;
     const { score, confidence } = scoreDeal({
       marginEur,
       marginPct,
       compsCount,
-      velocity: DEFAULT_VELOCITY,
+      velocity: velocityScore(sellRate),
       ageMinutes,
       warnings,
     });
     if (marginEur >= a.settings.minMarginEur && score >= a.settings.minScore) {
-      deals.push({ listing, marketValue, marginEur, marginPct, score, compsCount, confidence, warnings });
+      deals.push({ listing, marketValue, marginEur, marginPct, score, compsCount, confidence, warnings, sellRate });
     }
   }
   return deals.sort((x, y) => y.score - x.score);

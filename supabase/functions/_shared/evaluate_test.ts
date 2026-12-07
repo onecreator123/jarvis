@@ -84,7 +84,7 @@ Deno.test("missing shipping uses default shipping", () => {
 
 Deno.test("deals sorted by score descending", () => {
   const r = evaluateListings({
-    listings: [listing(), listing({ externalId: "2", price: 15 })],
+    listings: [listing(), listing({ externalId: "2", price: 18 })],
     comps: obs,
     knownExternalIds: new Set(),
     settings,
@@ -133,4 +133,14 @@ Deno.test("titles that are not clothing raise no deal", () => {
     now,
   });
   assertEquals(r, []);
+});
+
+Deno.test("measured sell speed raises the score of fast kinds and is kept on the deal", () => {
+  const args = { listings: [listing()], comps: obs, knownExternalIds: new Set<string>(), settings, now };
+  const neutral = evaluateListings(args)[0];
+  const fast = evaluateListings({ ...args, sellRates: new Map([["hoodie", 0.6]]) })[0];
+  const slow = evaluateListings({ ...args, sellRates: new Map([["hoodie", 0.05]]) })[0];
+  assertEquals(neutral.sellRate, null);
+  assertEquals(fast.sellRate, 0.6);
+  assertEquals(fast.score > neutral.score && neutral.score > slow.score, true);
 });

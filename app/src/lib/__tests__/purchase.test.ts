@@ -2,7 +2,7 @@ import { purchaseFromDeal, purchaseTotals } from "../purchase";
 import type { Deal, Purchase } from "../types";
 
 const deal: Deal = {
-  id: "d1", marketValue: 56, marginEur: 21.02, marginPct: 0.7, score: 67, compsCount: 12, warnings: [],
+  id: "d1", marketValue: 56, marginEur: 21.02, marginPct: 0.7, score: 67, compsCount: 12, warnings: [], sellRate: null,
   createdAt: "2026-11-29T12:00:00Z",
   listing: {
     id: "l1", platform: "ebay", title: "Polo Hoodie", size: "L", condition: "Gebraucht", price: 25, shipping: 4.99,

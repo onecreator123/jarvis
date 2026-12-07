@@ -29,10 +29,16 @@ const deal = (
   compsCount: 4,
   confidence: 0.27,
   warnings: ["Marktwert unsicher"],
+  sellRate: null,
   ...over,
 });
 
 const NB = " ";
+
+Deno.test("formatDealMessage shows the sell speed when known", () => {
+  const text = formatDealMessage(deal({ sellRate: 0.6, warnings: [] }), "https://j.app", "abc");
+  assertEquals(text.split("\n")[3], "🚀 60 % davon sind nach 4 Tagen verkauft");
+});
 
 Deno.test("formatDealMessage exact text with warning", () => {
   assertEquals(

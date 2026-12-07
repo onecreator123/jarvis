@@ -17,7 +17,10 @@ export function detectWarnings(a: {
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
-/** Deal score 0–100: margin €, margin %, confidence, velocity, freshness; −15 per warning. */
+/**
+ * Deal score 0–100; −15 per warning. Sell speed weighs most (Toni: a quick 10 € beats a slow 40 €),
+ * then margin €, margin %, confidence and freshness.
+ */
 export function scoreDeal(a: {
   marginEur: number;
   marginPct: number;
@@ -29,7 +32,7 @@ export function scoreDeal(a: {
   const confidence = clamp(a.compsCount / 15);
   const fresh = clamp(1 - a.ageMinutes / 1440);
   let s = 100 *
-    (0.35 * clamp(a.marginEur / 40) + 0.25 * clamp(a.marginPct) + 0.2 * confidence + 0.1 * clamp(a.velocity) +
+    (0.35 * clamp(a.velocity) + 0.25 * clamp(a.marginEur / 30) + 0.15 * clamp(a.marginPct) + 0.15 * confidence +
       0.1 * fresh);
   s -= 15 * a.warnings.length;
   return { score: Math.round(Math.max(0, Math.min(100, s))), confidence };

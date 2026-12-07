@@ -28,6 +28,8 @@ export interface Deal {
   score: number;
   compsCount: number;
   warnings: string[];
+  /** Share of this kind sold within a few days, null while Jarvis is still measuring. */
+  sellRate: number | null;
   createdAt: string;
   listing: Listing;
 }
@@ -95,6 +97,7 @@ export interface CheckResult {
   marginPct: number | null;
   score: number | null;
   warnings: string[];
+  sellRate: number | null;
   /** Meets the same thresholds as automatically found deals. */
   worthIt: boolean;
 }

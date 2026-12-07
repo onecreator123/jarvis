@@ -46,4 +46,6 @@ export interface DealResult {
   compsCount: number;
   confidence: number;
   warnings: string[];
+  /** Share of this kind gone within a few days (see velocity.ts), null while unknown. */
+  sellRate: number | null;
 }

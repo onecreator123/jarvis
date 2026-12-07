@@ -8,6 +8,13 @@ Deno.test("score polo example", () => {
   );
 });
 
+Deno.test("fast seller with 10 € margin beats slow seller with 40 € margin", () => {
+  const base = { compsCount: 15, ageMinutes: 10, warnings: [] };
+  const fast = scoreDeal({ ...base, marginEur: 10, marginPct: 0.4, velocity: 1 }).score;
+  const slow = scoreDeal({ ...base, marginEur: 40, marginPct: 1, velocity: 0.1 }).score;
+  assertEquals(fast > slow, true);
+});
+
 Deno.test("warnings lower score and clamp at 0", () => {
   assertEquals(
     scoreDeal({ marginEur: 5, marginPct: 0.1, compsCount: 2, velocity: 0, ageMinutes: 2000, warnings: ["a", "b", "c"] })
