@@ -59,3 +59,9 @@ Deno.test("checkListing: uses same-kind comps when there are enough", () => {
   const mixed = [...comps, ...[150, 160, 170].map((price) => ({ price, kind: "jacke" }))];
   assertEquals(checkListing({ listing: vinted, comps: mixed, settings, now }).marketValue, 56);
 });
+
+Deno.test("checkListing: falls back to all comps and says so when the kind is unknown", () => {
+  const r = checkListing({ listing: { ...vinted, title: "Polo Ralph Lauren Teil" }, comps, settings, now });
+  assertEquals(r.marketValue, 56);
+  assertEquals(r.warnings.includes("Marktwert unsicher"), true);
+});

@@ -47,7 +47,8 @@ export function checkListing(a: {
   // Same kind of garment when there are enough of those, otherwise the whole search (flagged as uncertain).
   const kind = itemKind(a.listing.title);
   const same = a.comps.filter((c) => kind !== null && c.kind === kind);
-  const prices = (same.length >= 3 ? same : a.comps).map((c) => c.price);
+  const mixed = same.length < 3;
+  const prices = (mixed ? a.comps : same).map((c) => c.price);
   const { median: marketValue, n: compsCount } = robustMedian(prices);
   if (marketValue === null) {
     return {
@@ -65,6 +66,7 @@ export function checkListing(a: {
   const warnings = detectWarnings({
     title: l.title, price: l.price, marketValue, compsCount, sellerFeedbackCount: l.sellerFeedbackCount,
   });
+  if (mixed && !warnings.includes("Marktwert unsicher")) warnings.push("Marktwert unsicher");
   const ageMinutes = l.listedAt ? Math.max(0, (a.now.getTime() - Date.parse(l.listedAt)) / 60000) : 0;
   const { score, confidence } = scoreDeal({
     marginEur, marginPct, compsCount, velocity: DEFAULT_VELOCITY, ageMinutes, warnings,
