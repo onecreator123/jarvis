@@ -69,7 +69,7 @@ Deno.test("searchItems builds url and maps results", async () => {
   assertEquals(u.searchParams.get("q"), "polo ralph lauren hoodie");
   assertEquals(u.searchParams.get("sort"), "newlyListed");
   assertEquals(u.searchParams.get("limit"), "200");
-  assertEquals(u.searchParams.get("filter"), "buyingOptions:{FIXED_PRICE},price:[..40],priceCurrency:EUR");
+  assertEquals(u.searchParams.get("filter"), "buyingOptions:{FIXED_PRICE},conditions:{USED},price:[..40],priceCurrency:EUR");
   assertEquals(u.searchParams.get("category_ids"), "11450");
   const h = new Headers(f.calls[0].init?.headers);
   assertEquals(h.get("X-EBAY-C-MARKETPLACE-ID"), "EBAY_DE");
@@ -79,7 +79,7 @@ Deno.test("searchItems builds url and maps results", async () => {
 Deno.test("searchItems without maxPrice has no price filter", async () => {
   const f = fakeFetch({ total: 0 });
   assertEquals(await searchItems("tok", "x", null, f.fn), []);
-  assertEquals(new URL(f.calls[0].url).searchParams.get("filter"), "buyingOptions:{FIXED_PRICE}");
+  assertEquals(new URL(f.calls[0].url).searchParams.get("filter"), "buyingOptions:{FIXED_PRICE},conditions:{USED}");
 });
 
 Deno.test("searchItems throws on 429", async () => {

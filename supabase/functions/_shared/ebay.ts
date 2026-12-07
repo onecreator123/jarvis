@@ -74,7 +74,8 @@ export async function searchItems(
   maxPrice: number | null,
   fetchFn: typeof fetch = fetch,
 ): Promise<NormalizedListing[]> {
-  const filter = "buyingOptions:{FIXED_PRICE}" + (maxPrice !== null ? `,price:[..${maxPrice}],priceCurrency:EUR` : "");
+  // Used items only: Toni resells second-hand, so new-with-tags prices would inflate the market value.
+  const filter = "buyingOptions:{FIXED_PRICE},conditions:{USED}" + (maxPrice !== null ? `,price:[..${maxPrice}],priceCurrency:EUR` : "");
   const u = new URL(`${API}/buy/browse/v1/item_summary/search`);
   u.searchParams.set("q", query);
   u.searchParams.set("sort", "newlyListed");
