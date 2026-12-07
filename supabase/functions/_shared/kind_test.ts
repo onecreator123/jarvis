@@ -39,3 +39,9 @@ const cases: [string, string | null][] = [
 for (const [title, kind] of cases) {
   Deno.test(`itemKind: ${title}`, () => assertEquals(itemKind(title), kind));
 }
+
+Deno.test("shoe model names do not turn clothing into shoes", () => {
+  assertEquals(itemKind("Nike Air Max 360 Jacke Herren Large Weiß"), "jacke");
+  assertEquals(itemKind("Nike Air Max 90 weiß 43"), "schuhe");
+  assertEquals(itemKind("Nike Dunk Low Panda 42"), "schuhe");
+});

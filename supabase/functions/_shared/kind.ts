@@ -3,7 +3,7 @@
  * of the same brand. Order matters: the first match wins. null means "not clothing Jarvis knows".
  */
 const KINDS: [string, RegExp][] = [
-  ["schuhe", /schuh|sneaker|trainers?\b|boots?\b|stiefel|sandale|slides?\b|loafer|air max|air force|\bdunk\b/],
+  ["schuhe", /schuh|sneaker|trainers?\b|boots?\b|stiefel|sandale|slides?\b|loafer/],
   ["tasche", /tasche|\bbag\b|rucksack|backpack|beutel|geldb(ö|oe)rse|portemonnaie|wallet/],
   ["cap", /\bcap\b|\bkappe|m(ü|ue)tze|beanie|bucket hat|\bhat\b/],
   ["schal", /schal\b|\bscarf/],
@@ -18,6 +18,8 @@ const KINDS: [string, RegExp][] = [
   ["pullover", /pullover|pulli|sweatshirt|sweater|crewneck|strick|\bknit|jumper|fleece|quarter.?zip|troyer/],
   ["polo", /poloshirt|polo.?shirt|polohemd|\bpolo\b(?!\s+(ralph|by ralph|rl\b|jeans|sport))/],
   ["tshirt", /t-?shirt|\btee\b|longsleeve|\bshirt\b/],
+  // Shoe model names last: "Nike Air Max Jacke" is a jacket.
+  ["schuhe", /air max|air force|\bdunk\b|jordan \d/],
 ];
 
 /** Kids' clothing sells for far less than adult sizes of the same brand, so it is left out entirely. */
