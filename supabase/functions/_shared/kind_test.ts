@@ -45,3 +45,8 @@ Deno.test("shoe model names do not turn clothing into shoes", () => {
   assertEquals(itemKind("Nike Air Max 90 weiß 43"), "schuhe");
   assertEquals(itemKind("Nike Dunk Low Panda 42"), "schuhe");
 });
+
+Deno.test("gloves are not shoes", () => {
+  assertEquals(itemKind("Nike Sporthandschuhe Größe L"), null);
+  assertEquals(itemKind("Nike Laufschuhe 43"), "schuhe");
+});

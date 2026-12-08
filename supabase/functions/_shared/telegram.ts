@@ -30,16 +30,25 @@ export async function sendDealMessage(
   text: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<void> {
+  const call = async (method: string, body: Record<string, unknown>) => {
+    const res = await fetchFn(`https://api.telegram.org/bot${botToken}/${method}`, {
+      method: "POST",
+      signal: AbortSignal.timeout(10_000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({ ok: false }));
+    return { status: res.status, ok: data.ok === true, description: String(data.description ?? "unknown error") };
+  };
   const photo = d.listing.imageUrls[0];
-  const [method, body] = photo
-    ? ["sendPhoto", { chat_id: chatId, photo, caption: text, parse_mode: "HTML" }]
-    : ["sendMessage", { chat_id: chatId, text, parse_mode: "HTML" }];
-  const res = await fetchFn(`https://api.telegram.org/bot${botToken}/${method}`, {
-    method: "POST",
-    signal: AbortSignal.timeout(10_000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({ ok: false }));
-  if (!data.ok) throw new Error(`telegram ${res.status}: ${data.description ?? "unknown error"}`);
+  if (photo) {
+    const r = await call("sendPhoto", { chat_id: chatId, photo, caption: text, parse_mode: "HTML" });
+    if (r.ok) return;
+    // Telegram could not load the picture (e.g. eBay blocks it): send the text instead of retrying forever.
+    if (!/HTTP URL content|wrong file|IMAGE_PROCESS|photo/i.test(r.description)) {
+      throw new Error(`telegram ${r.status}: ${r.description}`);
+    }
+  }
+  const r = await call("sendMessage", { chat_id: chatId, text, parse_mode: "HTML" });
+  if (!r.ok) throw new Error(`telegram ${r.status}: ${r.description}`);
 }

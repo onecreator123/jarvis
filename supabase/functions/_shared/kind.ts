@@ -3,7 +3,7 @@
  * of the same brand. Order matters: the first match wins. null means "not clothing Jarvis knows".
  */
 const KINDS: [string, RegExp][] = [
-  ["schuhe", /schuh|sneaker|trainers?\b|boots?\b|stiefel|sandale|slides?\b|loafer/],
+  ["schuhe", /(?<!hand)schuh|sneaker|trainers?\b|boots?\b|stiefel|sandale|slides?\b|loafer/],
   ["tasche", /tasche|\bbag\b|rucksack|backpack|beutel|geldb(ö|oe)rse|portemonnaie|wallet/],
   ["cap", /\bcap\b|\bkappe|m(ü|ue)tze|beanie|bucket hat|\bhat\b/],
   ["schal", /schal\b|\bscarf/],

@@ -95,3 +95,18 @@ Deno.test("telegram request has a timeout signal", async () => {
   await sendDealMessage("T", "42", deal(), "hi", f.fn);
   assertEquals(f.calls[0].signal instanceof AbortSignal, true);
 });
+
+Deno.test("sendDealMessage falls back to text when Telegram cannot load the photo", async () => {
+  const calls: string[] = [];
+  const fn = ((input: string | URL | Request) => {
+    calls.push(String(input));
+    const ok = String(input).endsWith("sendMessage");
+    return Promise.resolve(
+      new Response(JSON.stringify(ok ? { ok: true } : { ok: false, description: "Bad Request: failed to get HTTP URL content" }), {
+        status: ok ? 200 : 400,
+      }),
+    );
+  }) as typeof fetch;
+  await sendDealMessage("T", "42", deal(), "hi", fn);
+  assertEquals(calls, ["https://api.telegram.org/botT/sendPhoto", "https://api.telegram.org/botT/sendMessage"]);
+});
