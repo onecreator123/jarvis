@@ -42,6 +42,8 @@ export function checkListing(a: {
   listing: NormalizedListing;
   comps: Comp[];
   sellRates?: Map<string, number>;
+  /** Sell rate that earns full speed points (see velocity.ts fastRate). */
+  fastRate?: number;
   settings: Settings;
   now: Date;
 }): ManualCheck {
@@ -71,7 +73,7 @@ export function checkListing(a: {
   if (mixed && !warnings.includes("Marktwert unsicher")) warnings.push("Marktwert unsicher");
   const ageMinutes = l.listedAt ? Math.max(0, (a.now.getTime() - Date.parse(l.listedAt)) / 60000) : 0;
   const { score, confidence } = scoreDeal({
-    marginEur, marginPct, compsCount, velocity: velocityScore(sellRate), ageMinutes, warnings,
+    marginEur, marginPct, compsCount, velocity: velocityScore(sellRate, a.fastRate), ageMinutes, warnings,
   });
   return {
     marketValue, compsCount, marginEur, marginPct, score, confidence, warnings, sellRate,

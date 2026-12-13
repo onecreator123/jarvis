@@ -57,6 +57,13 @@ Deno.serve(async (req) => {
       ) as Row[];
       return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
     },
+    async allSellSamples() {
+      const rows = check(
+        await db.from("price_observations").select("kind, sold").eq("tracked", true).not("sold", "is", null)
+          .order("observed_at", { ascending: false }).limit(5000),
+      ) as Row[];
+      return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
+    },
     async save(searchId, l, c, now) {
       const listing = check(
         await db.from("listings").upsert({

@@ -127,6 +127,14 @@ class SupabaseStore implements ScanStore {
     return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
   }
 
+  async allSellSamples(): Promise<SellSample[]> {
+    const rows = check(
+      await this.db.from("price_observations").select("kind, sold").eq("tracked", true).not("sold", "is", null)
+        .order("observed_at", { ascending: false }).limit(5000),
+    ) as Row[];
+    return rows.map((r) => ({ kind: r.kind ?? null, sold: r.sold === true }));
+  }
+
   async dueChecks(before: Date, limit: number): Promise<{ id: string; externalId: string }[]> {
     const rows = check(
       await this.db.from("price_observations").select("id, external_id").eq("tracked", true).is("checked_at", null)

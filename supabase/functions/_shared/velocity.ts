@@ -7,8 +7,8 @@ export const SELL_WINDOW_DAYS = 4;
 /** Below this many followed listings the rate is a guess, so it counts as unknown. */
 export const MIN_SAMPLES = 5;
 
-/** A rate this high (half gone within the window) already gets the full speed points. */
-const FAST_RATE = 0.5;
+/** Used until there is a measured average: a rate this high gets the full speed points. */
+export const DEFAULT_FAST_RATE = 0.5;
 
 export interface SellSample {
   kind: string | null;
@@ -30,7 +30,18 @@ export function sellRates(samples: SellSample[]): Map<string, number> {
   return rates;
 }
 
-/** 0–1 for the score: unknown is neutral (0.5), FAST_RATE or more is 1. */
-export function velocityScore(rate: number | null): number {
-  return rate === null ? 0.5 : Math.min(1, rate / FAST_RATE);
+/**
+ * The rate that earns full speed points: twice the measured average over all kinds, so an average kind scores
+ * like an unknown one (0.5) and only kinds that sell faster than usual gain. Before data exists, DEFAULT_FAST_RATE.
+ */
+export function fastRate(samples: SellSample[]): number {
+  const known = samples.filter((s) => s.kind);
+  if (known.length < 50) return DEFAULT_FAST_RATE;
+  const avg = known.filter((s) => s.sold).length / known.length;
+  return Math.max(0.05, Math.min(1, 2 * avg));
+}
+
+/** 0–1 for the score: unknown is neutral (0.5), `fast` or more is 1. */
+export function velocityScore(rate: number | null, fast = DEFAULT_FAST_RATE): number {
+  return rate === null ? 0.5 : Math.min(1, rate / fast);
 }

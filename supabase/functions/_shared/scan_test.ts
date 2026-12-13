@@ -52,6 +52,11 @@ class MemStore implements ScanStore {
         .map((o) => ({ kind: o.kind, sold: o.sold as boolean })),
     );
   }
+  allSellSamples() {
+    return Promise.resolve(
+      this.obs.filter((o) => o.tracked && typeof o.sold === "boolean").map((o) => ({ kind: o.kind, sold: o.sold as boolean })),
+    );
+  }
   dueChecks(before: Date, limit: number) {
     return Promise.resolve(
       this.obs.filter((o) => o.tracked && !o.checkedAt && o.observedAt <= before).slice(0, limit)

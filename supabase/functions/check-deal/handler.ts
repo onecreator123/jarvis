@@ -1,6 +1,6 @@
 import { checkListing, type ManualCheck, parseVintedUrl } from "../_shared/manual.ts";
 import type { Comp, NormalizedListing, Settings } from "../_shared/types.ts";
-import { type SellSample, sellRates } from "../_shared/velocity.ts";
+import { fastRate, type SellSample, sellRates } from "../_shared/velocity.ts";
 
 export interface CheckDeps {
   /** True when the request carries a logged-in user's token. */
@@ -9,6 +9,8 @@ export interface CheckDeps {
   observedPrices(searchId: string, now: Date): Promise<Comp[]>;
   /** Followed listings of this search and whether they sold within a few days. */
   sellSamples(searchId: string): Promise<SellSample[]>;
+  /** The same for all searches, to know the average speed. */
+  allSellSamples(): Promise<SellSample[]>;
   /** Stores the listing and its deal (without a Telegram message) and returns the deal id. */
   save(searchId: string, listing: NormalizedListing, check: ManualCheck, now: Date): Promise<string>;
 }
@@ -71,12 +73,15 @@ export function createHandler(deps: CheckDeps, clock: () => Date = () => new Dat
       listedAt: null,
       sellerFeedbackCount: null,
     };
-    const [settings, prices, samples] = await Promise.all([
+    const [settings, prices, samples, all] = await Promise.all([
       deps.loadSettings(),
       deps.observedPrices(searchId, now),
       deps.sellSamples(searchId),
+      deps.allSellSamples(),
     ]);
-    const result = checkListing({ listing, comps: prices, sellRates: sellRates(samples), settings, now });
+    const result = checkListing({
+      listing, comps: prices, sellRates: sellRates(samples), fastRate: fastRate(all), settings, now,
+    });
     if (b?.save !== true) return json({ result });
     if (result.marketValue === null) return fail("Ohne Vergleichspreise kann Jarvis den Deal nicht speichern.");
     const dealId = await deps.save(searchId, listing, result, now);

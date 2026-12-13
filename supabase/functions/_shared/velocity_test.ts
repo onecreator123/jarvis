@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { MIN_SAMPLES, sellRates, velocityScore } from "./velocity.ts";
+import { DEFAULT_FAST_RATE, fastRate, MIN_SAMPLES, sellRates, velocityScore } from "./velocity.ts";
 
 Deno.test("sellRates per kind, only with enough samples", () => {
   const samples = [
@@ -16,4 +16,13 @@ Deno.test("velocityScore: unknown neutral, fast capped at 1", () => {
   assertEquals(velocityScore(0), 0);
   assertEquals(velocityScore(0.25), 0.5);
   assertEquals(velocityScore(0.8), 1);
+});
+
+Deno.test("fastRate is twice the measured average, default without data", () => {
+  assertEquals(fastRate([]), DEFAULT_FAST_RATE);
+  const samples = Array.from({ length: 100 }, (_, i) => ({ kind: "polo", sold: i < 13 }));
+  assertEquals(fastRate(samples), 0.26);
+  // An average kind then scores neutral, twice as fast scores full.
+  assertEquals(velocityScore(0.13, 0.26), 0.5);
+  assertEquals(velocityScore(0.3, 0.26), 1);
 });

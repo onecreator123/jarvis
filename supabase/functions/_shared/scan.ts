@@ -1,6 +1,6 @@
 import { evaluateListings } from "./evaluate.ts";
 import { itemKind } from "./kind.ts";
-import { SELL_WINDOW_DAYS, sellRates, type SellSample } from "./velocity.ts";
+import { fastRate, SELL_WINDOW_DAYS, sellRates, type SellSample } from "./velocity.ts";
 import type { Comp, DealResult, NormalizedListing, Settings } from "./types.ts";
 
 export interface SearchRow {
@@ -23,6 +23,8 @@ export interface ScanStore {
   observedPrices(searchId: string, now: Date): Promise<Comp[]>;
   /** Results of followed listings of this search (kind, gone within the window or not). */
   sellSamples(searchId: string): Promise<SellSample[]>;
+  /** Results of followed listings of all searches, newest first (at most a few thousand). */
+  allSellSamples(): Promise<SellSample[]>;
   /** Followed listings first seen before `before` and not checked yet, oldest first. */
   dueChecks(before: Date, limit: number): Promise<{ id: string; externalId: string }[]>;
   /** sold null = eBay could not tell; the sample is then left out. */
@@ -72,6 +74,8 @@ export async function runScan(store: ScanStore, src: ScanSources, now: Date): Pr
   const searches = await store.activeSearches();
   const r: ScanResult = { searches: searches.length, listings: 0, deals: 0, notified: 0, checked: 0, errors: [] };
 
+  // All searches together give the average speed that a kind must beat to gain score.
+  const fast = fastRate(await store.allSellSamples());
   let details = 0;
   for (const s of searches) {
     try {
@@ -87,7 +91,9 @@ export async function runScan(store: ScanStore, src: ScanSources, now: Date): Pr
       await store.insertObservations(s.id, fresh, new Set(follow ? [follow.externalId] : []));
       const comps = await store.observedPrices(s.id, now);
       const rates = sellRates(await store.sellSamples(s.id));
-      const deals = evaluateListings({ listings: fresh, comps, knownExternalIds: known, sellRates: rates, settings, now })
+      const deals = evaluateListings({
+        listings: fresh, comps, knownExternalIds: known, sellRates: rates, fastRate: fast, settings, now,
+      })
         .filter((d) => s.maxPrice === null || d.listing.price <= s.maxPrice);
       const ids = await store.upsertListings(s.id, fresh, now);
       for (const d of deals) {

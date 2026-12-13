@@ -13,6 +13,8 @@ export function evaluateListings(a: {
   knownExternalIds: Set<string>;
   /** Kind → share sold within a few days; kinds without enough data count as neutral. */
   sellRates?: Map<string, number>;
+  /** Sell rate that earns full speed points (see velocity.ts fastRate). */
+  fastRate?: number;
   settings: Settings;
   now: Date;
 }): DealResult[] {
@@ -45,7 +47,7 @@ export function evaluateListings(a: {
       marginEur,
       marginPct,
       compsCount,
-      velocity: velocityScore(sellRate),
+      velocity: velocityScore(sellRate, a.fastRate),
       ageMinutes,
       warnings,
     });
